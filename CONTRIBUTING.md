@@ -77,8 +77,21 @@ Refs: AIS-17
 
 - 작업 브랜치 → `develop`으로 PR을 생성한다.
 - `.github/pull_request_template.md` 항목(작업 목적, 주요 변경 사항, 테스트 및 검증 결과, 관련 이슈)을 모두 채운다.
+- PR 제목은 Conventional Commits 형식으로 작성한다. (예: `feat(auth): JWT 로그인 기능 추가`)
 - 작업 브랜치 → `develop`은 Squash Merge, `develop` → `main`은 Merge Commit을 사용한다.
 - 병합 후 작업 브랜치는 삭제한다.
+
+GitHub 저장소 설정 (레포 파일이 아니라 Settings → General → Pull Requests에서 관리):
+
+- Squash 커밋 제목 기본값: PR 제목 → PR 제목이 그대로 `develop` 커밋 제목이 된다.
+- Squash, Merge commit만 허용 (Rebase 비활성화)
+- 병합 후 브랜치 자동 삭제
+
+## 코드 스타일
+
+- Spotless + palantir-java-format으로 Java 코드를 포맷한다. (4칸 들여쓰기, 미사용 import 제거)
+- `./gradlew build`(`check`)에 `spotlessCheck`가 포함되어 포맷이 맞지 않으면 빌드가 실패한다.
+- 커밋 전에 `./gradlew spotlessApply`로 포맷을 적용한다.
 
 ## 보안
 
