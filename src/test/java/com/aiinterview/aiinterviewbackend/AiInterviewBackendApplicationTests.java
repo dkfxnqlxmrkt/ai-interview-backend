@@ -9,7 +9,5 @@ import org.springframework.context.annotation.Import;
 class AiInterviewBackendApplicationTests {
 
     @Test
-    void contextLoads() {
-    }
-
+    void contextLoads() {}
 }
