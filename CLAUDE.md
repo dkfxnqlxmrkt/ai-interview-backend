@@ -39,15 +39,16 @@ AI 면접 시스템의 Spring Boot 백엔드 레포지토리. (멀티레포 구�
 
 ## Git 워크플로
 
-상세 규칙: Confluence AIS 스페이스 "Git 형상관리 및 협업 규칙" (`CONTRIBUTING.md` 참고)
+Git 규칙은 아래 문서를 따른다. (규칙 원본은 Confluence, 레포 내 요약은 CONTRIBUTING.md — 이 파일에 중복 작성하지 않는다.)
 
-- 브랜치: `develop`에서 분기 → `feature/*`, `fix/*`, `chore/*` (영문 소문자, 하이픈 구분). `hotfix/*`만 `main`에서 분기.
-- PR 대상: `develop` (Squash Merge 권장). `develop` → `main`은 Merge Commit.
-- 커밋: Conventional Commits — `<type>(<scope>): <subject>`, 제목은 한국어 명령형(`추가`, `수정`, `삭제`).
-  - 허용 type: `feat, fix, refactor, docs, test, chore, build, ci, perf, style, revert`
-  - scope는 영문 소문자. `.githooks/commit-msg`가 형식을 검사한다 (`git config core.hooksPath .githooks`).
-- 하나의 커밋에는 하나의 논리적 변경만 담는다.
-- PR 본문은 `.github/pull_request_template.md` 형식을 따르고, 관련 Jira 이슈(`AIS-n`)를 연결한다.
+@CONTRIBUTING.md
+
+Claude Code 작업 시 추가 사항:
+
+- 커밋은 `git commit -m`/`-F`로 작성하므로 `.gitmessage.txt` 템플릿이 적용되지 않는다. 위 Commit Convention의 body/footer 형식을 직접 따른다.
+- `commit-msg` 훅에서 커밋이 거부되면 메시지를 고쳐 다시 커밋한다. `--no-verify`로 우회하지 않는다.
+- `gh pr create`는 PR 템플릿을 자동 적용하지 않으므로 템플릿 항목을 직접 채운다. → `/pr` 스킬 사용
+- 이슈 작업 시작은 `/start AIS-n` 스킬을 사용한다.
 
 ## 이슈 관리
 
