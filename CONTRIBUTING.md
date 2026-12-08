@@ -26,7 +26,7 @@ git config commit.template .gitmessage.txt
 
 - 영문 소문자, 단어 구분은 하이픈(`-`)
 - 이슈 번호가 있다면 포함 (예: `feature/ais-19-kafka-producer`)
-- `main`, `develop`에 직접 커밋하지 않는다.
+- `main`, `develop`에 직접 커밋하지 않는다. (`.githooks/pre-push`가 두 브랜치로의 직접 Push를 차단한다.)
 
 ## Commit Convention
 
