@@ -1,11 +1,9 @@
 package com.aiinterview.aiinterviewbackend;
 
+import com.aiinterview.aiinterviewbackend.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 
-@SpringBootTest
-@Import(TestcontainersConfiguration.class)
+@IntegrationTest
 class AiInterviewBackendApplicationTests {
 
     @Test

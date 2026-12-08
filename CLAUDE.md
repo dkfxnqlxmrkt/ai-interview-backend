@@ -5,9 +5,10 @@ AI 면접 시스템의 Spring Boot 백엔드 레포지토리. (멀티레포 구�
 ## 기술 스택
 
 - Java 25, Spring Boot 4.2, Gradle 9 (Wrapper 사용)
-- Spring Web MVC, Data JPA, Validation, Actuator, Lombok
+- Spring Web MVC, Data JPA, Validation, Actuator, Lombok, Jackson 3 (`tools.jackson.*`)
+- Spring Security 7: JWT Resource Server(HS256), OAuth2 Client(Google)
 - PostgreSQL + pgvector, Flyway 마이그레이션
-- 예정: Kafka(이벤트 파이프라인), Spring Security(JWT, Google OAuth 2.0), SSE 알림
+- 예정: Kafka(이벤트 파이프라인), SSE 알림
 
 ## 주요 명령어
 
@@ -15,18 +16,24 @@ AI 면접 시스템의 Spring Boot 백엔드 레포지토리. (멀티레포 구�
 ./gradlew build          # 빌드 + 테스트
 ./gradlew test           # 테스트
 ./gradlew test --tests '*ClassName*'   # 단일 테스트
-./gradlew bootRun --args='--spring.profiles.active=local'   # 로컬 실행 (DB_PASSWORD 환경변수 필요)
+./gradlew bootRun --args='--spring.profiles.active=local'   # 로컬 실행 (아래 환경변수 필요)
 ```
 
-- 테스트: Docker만 실행 중이면 된다. Testcontainers가 `pgvector/pgvector:pg17` 컨테이너를 띄우고 Flyway 마이그레이션까지 적용한다. 로컬 DB나 프로필 지정은 필요 없다.
-  - DB가 필요한 `@SpringBootTest`/`@DataJpaTest`는 `@Import(TestcontainersConfiguration.class)`를 붙인다.
+- 테스트: Docker만 실행 중이면 된다. Testcontainers가 `pgvector/pgvector:pg17` 컨테이너를 띄우고 Flyway 마이그레이션까지 적용한다.
+  - 통합 테스트는 `@IntegrationTest`(`support` 패키지)를 붙인다. Testcontainers + MockMvc + `test` 프로필(`application-test.yml`)이 적용되고, 같은 설정의 테스트끼리 컨텍스트를 재사용한다.
+  - 테스트 데이터는 공유 DB에 남으므로 아이디·이메일은 UUID로 매번 다르게 만든다.
 - 로컬 실행: `local` 프로필 + `localhost:5432` PostgreSQL(`ai-interview-infra`의 docker compose) 필요. DB 접속 정보는 `application-local.yml`에만 있다.
+  - 필수 환경변수: `DB_PASSWORD`, `JWT_SECRET`(32바이트 이상), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+  - `local` 외 프로필은 `OAUTH2_REDIRECT_URI`, `CORS_ALLOWED_ORIGINS`도 필요하고, 로그가 JSON(설계 문서 4-2 형식)으로 출력된다.
 
 ## 프로젝트 구조
 
 - 기본 패키지: `com.aiinterview.aiinterviewbackend`
 - 설정: `src/main/resources/application.yml`, `application-local.yml`
 - DB 마이그레이션: `src/main/resources/db/migration/V{n}__{설명}.sql`
+- 기능별 패키지: `{feature}/api`(컨트롤러·요청/응답), `{feature}/application`(서비스), `{feature}/domain`(엔티티·리포지토리)
+  - `global/error`: `ErrorCode` + `BusinessException`을 던지면 `GlobalExceptionHandler`가 공통 에러 응답으로 변환
+  - `global/trace`: `X-Trace-Id` → MDC `traceId`, `global/security`: Security·CORS 설정
 
 ## 개발 규칙
 

@@ -1,0 +1,25 @@
+# 통합 테스트 전용 설정 (@ActiveProfiles("test")). datasource는 Testcontainers가 주입한다.
+spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: test-client-id
+            client-secret: test-client-secret
+
+app:
+  auth:
+    jwt:
+      secret: test-jwt-secret-key-must-be-at-least-32-bytes-long
+    oauth2:
+      redirect-uri: http://localhost:5173/oauth2/callback
+  cors:
+    allowed-origins: http://localhost:5173
+
+logging:
+  structured:
+    format:
+      console: ""
+  pattern:
+    correlation: "[%X{traceId:-}] "

@@ -1,0 +1,72 @@
+package com.aiinterview.aiinterviewbackend.global.error;
+
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.List;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+
+@Slf4j
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<ErrorResponse> handleBusiness(BusinessException e, HttpServletRequest request) {
+        ErrorCode errorCode = e.getErrorCode();
+        log.info("Business exception: {}", errorCode);
+        return toResponse(ErrorResponse.of(errorCode, request.getRequestURI()));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErrorResponse> handleValidation(
+            MethodArgumentNotValidException e, HttpServletRequest request) {
+        List<ErrorResponse.FieldError> fieldErrors = e.getBindingResult().getFieldErrors().stream()
+                .map(error -> new ErrorResponse.FieldError(error.getField(), error.getDefaultMessage()))
+                .toList();
+        return toResponse(ErrorResponse.of(
+                ErrorCode.INVALID_INPUT, ErrorCode.INVALID_INPUT.getMessage(), request.getRequestURI(), fieldErrors));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleNotReadable(HttpServletRequest request) {
+        return toResponse(ErrorResponse.of(ErrorCode.INVALID_INPUT, request.getRequestURI()));
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleMethodNotSupported(HttpServletRequest request) {
+        return toResponse(ErrorResponse.of(ErrorCode.METHOD_NOT_ALLOWED, request.getRequestURI()));
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoResource(HttpServletRequest request) {
+        return toResponse(ErrorResponse.of(ErrorCode.NOT_FOUND, request.getRequestURI()));
+    }
+
+    /** 메서드 보안(@PreAuthorize 등)에서 발생한 예외는 Security 핸들러와 같은 응답으로 맞춘다. */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDenied(HttpServletRequest request) {
+        return toResponse(ErrorResponse.of(ErrorCode.FORBIDDEN, request.getRequestURI()));
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ErrorResponse> handleAuthentication(HttpServletRequest request) {
+        return toResponse(ErrorResponse.of(ErrorCode.UNAUTHORIZED, request.getRequestURI()));
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ErrorResponse> handleUnexpected(Exception e, HttpServletRequest request) {
+        log.error("Unexpected exception", e);
+        return toResponse(ErrorResponse.of(ErrorCode.INTERNAL_ERROR, request.getRequestURI()));
+    }
+
+    private ResponseEntity<ErrorResponse> toResponse(ErrorResponse body) {
+        return ResponseEntity.status(body.status()).body(body);
+    }
+}
