@@ -18,7 +18,9 @@ AI 면접 시스템의 Spring Boot 백엔드 레포지토리. (멀티레포 구�
 ./gradlew bootRun --args='--spring.profiles.active=local'   # 로컬 실행 (DB_PASSWORD 환경변수 필요)
 ```
 
-로컬 실행·`@SpringBootTest`는 `localhost:5432`의 PostgreSQL(`ai_interview` DB)이 필요하다.
+- 테스트: Docker만 실행 중이면 된다. Testcontainers가 `pgvector/pgvector:pg17` 컨테이너를 띄우고 Flyway 마이그레이션까지 적용한다. 로컬 DB나 프로필 지정은 필요 없다.
+  - DB가 필요한 `@SpringBootTest`/`@DataJpaTest`는 `@Import(TestcontainersConfiguration.class)`를 붙인다.
+- 로컬 실행: `local` 프로필 + `localhost:5432` PostgreSQL(`ai-interview-infra`의 docker compose) 필요. DB 접속 정보는 `application-local.yml`에만 있다.
 
 ## 프로젝트 구조
 
