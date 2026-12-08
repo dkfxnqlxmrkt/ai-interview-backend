@@ -1,25 +1,86 @@
 # Contributing Guide
 
-프로젝트의 Git 형상관리 및 협업 규칙은 아래 문서를 참고한다.
+프로젝트의 Git 형상관리 및 협업 규칙 원문은 아래 문서를 참고한다. 이 파일은 레포에서 바로 참고할 수 있도록 핵심 규칙을 요약한 것이며, 원문이 바뀌면 함께 갱신한다.
 
 - Git 형상관리 규칙: https://dkfxnqlxmrkt.atlassian.net/wiki/x/AYD0AQ
 
+## 초기 설정
+
+레포를 clone한 뒤 한 번 실행한다. (로컬 git 설정이라 저장소에 포함되지 않는다.)
+
+```bash
+git config core.hooksPath .githooks     # 커밋 메시지 형식 검사 훅 활성화
+git config commit.template .gitmessage.txt
+```
+
 ## Branch
 
-- main: 최종 안정 버전
-- develop: 개발 기능 통합
-- feature/*: 신규 기능
-- fix/*: 버그 수정
-- hotfix/*: 긴급 수정
-- chore/*: 설정 및 유지보수 작업
+| 브랜치 | 용도 | 분기 기준 | 병합 대상 |
+| --- | --- | --- | --- |
+| `main` | 최종 안정 버전 | - | - |
+| `develop` | 개발 기능 통합 | - | `main` |
+| `feature/*` | 신규 기능 | `develop` | `develop` |
+| `fix/*` | 버그 수정 | `develop` | `develop` |
+| `chore/*` | 설정 및 유지보수 작업 | `develop` | `develop` |
+| `hotfix/*` | 운영 긴급 수정 | `main` | `main`, `develop` |
+
+- 영문 소문자, 단어 구분은 하이픈(`-`)
+- 이슈 번호가 있다면 포함 (예: `feature/ais-19-kafka-producer`)
+- `main`, `develop`에 직접 커밋하지 않는다. (`.githooks/pre-push`가 두 브랜치로의 직접 Push를 차단한다.)
 
 ## Commit Convention
 
-Conventional Commits 규칙을 따른다.
+Conventional Commits 규칙을 따른다. `.githooks/commit-msg`가 제목 형식을 검사한다.
+
+```
+<type>(<scope>): <subject>
+
+<body>
+
+<footer>
+```
+
+| type | 의미 |
+| --- | --- |
+| `feat` | 새로운 기능 추가 |
+| `fix` | 버그 수정 |
+| `refactor` | 코드 구조 개선 |
+| `docs` | 문서 수정 |
+| `test` | 테스트 추가 및 수정 |
+| `chore` | 설정 및 기타 유지보수 |
+| `build` | 빌드, 의존성 변경 |
+| `ci` | CI/CD 변경 |
+| `perf` | 성능 개선 |
+| `style` | 코드 스타일 수정 |
+| `revert` | 이전 커밋 되돌리기 |
+
+- scope는 선택이며 영문 소문자 (예: `auth`, `interview`, `db`)
+- subject는 한국어 명령형으로 간결하게 (`추가`, `수정`, `삭제`)
+- 하나의 커밋에는 하나의 논리적 변경만 담는다.
+- body에는 필요할 때 변경 이유와 주요 변경 사항을 적는다.
+- footer에는 관련 Jira 이슈를 적는다. (예: `Refs: AIS-19`)
+- 호환되지 않는 변경은 `feat(api)!:` 또는 footer의 `BREAKING CHANGE:`로 표시한다.
+- 훅 검사를 건너뛰는 `--no-verify`는 사용하지 않는다.
 
 예시:
 
-- feat: 로그인 기능 추가
-- fix: 토큰 만료 오류 수정
-- refactor: 중복 코드 제거
-- docs: API 문서 수정
+```
+feat(auth): JWT 로그인 기능 추가
+
+- Access Token 발급 기능 구현
+- Refresh Token 재발급 API 추가
+
+Refs: AIS-17
+```
+
+## Pull Request
+
+- 작업 브랜치 → `develop`으로 PR을 생성한다.
+- `.github/pull_request_template.md` 항목(작업 목적, 주요 변경 사항, 테스트 및 검증 결과, 관련 이슈)을 모두 채운다.
+- 작업 브랜치 → `develop`은 Squash Merge, `develop` → `main`은 Merge Commit을 사용한다.
+- 병합 후 작업 브랜치는 삭제한다.
+
+## 보안
+
+- 비밀번호, API Key, Secret 등 민감 정보는 커밋하지 않고 환경변수로 주입한다.
+- 이미 적용된 Flyway 마이그레이션(`V*.sql`)은 수정하지 않고 새 버전 파일을 추가한다.
