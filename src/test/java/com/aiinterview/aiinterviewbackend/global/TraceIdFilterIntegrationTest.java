@@ -7,10 +7,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.aiinterview.aiinterviewbackend.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.test.web.servlet.MockMvc;
 
 @IntegrationTest
+@ExtendWith(OutputCaptureExtension.class)
 class TraceIdFilterIntegrationTest {
 
     @Autowired
@@ -43,5 +47,20 @@ class TraceIdFilterIntegrationTest {
                 .getHeader("X-Trace-Id");
 
         assertThat(traceId).matches("^[0-9a-f]{16}$");
+    }
+
+    @Test
+    void 요청마다_traceId가_포함된_요청_로그를_남기고_쿼리_문자열은_제외한다(CapturedOutput output) throws Exception {
+        mockMvc.perform(get("/api/v1/users/me?secret=should-not-be-logged").header("X-Trace-Id", "reqlog0000000001"));
+
+        assertThat(output).contains("[reqlog0000000001]").contains("GET /api/v1/users/me 401");
+        assertThat(output).doesNotContain("should-not-be-logged");
+    }
+
+    @Test
+    void 헬스_체크는_요청_로그를_남기지_않는다(CapturedOutput output) throws Exception {
+        mockMvc.perform(get("/actuator/health").header("X-Trace-Id", "health0000000001"));
+
+        assertThat(output).doesNotContain("GET /actuator/health");
     }
 }
