@@ -6,12 +6,15 @@ import com.aiinterview.aiinterviewbackend.global.error.BusinessException;
 import com.aiinterview.aiinterviewbackend.global.error.ErrorCode;
 import com.aiinterview.aiinterviewbackend.user.domain.User;
 import com.aiinterview.aiinterviewbackend.user.domain.UserRepository;
+import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 일반(아이디/비밀번호) 회원가입·로그인. */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AuthService {
@@ -20,6 +23,7 @@ public class AuthService {
     private final UserCredentialRepository credentialRepository;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
+    private final LoginLockProperties loginLockProperties;
 
     /** 존재하지 않는 아이디로 로그인할 때도 비밀번호 비교 시간을 맞추기 위한 더미 해시 */
     private String dummyPasswordHash;
@@ -37,16 +41,41 @@ public class AuthService {
         return user.getId();
     }
 
-    @Transactional
+    /**
+     * 일반 로그인. 연속 실패가 {@link LoginLockProperties#maxFailedAttempts()}에 도달하면 계정을 잠그고,
+     * 잠긴 동안은 비밀번호를 확인하지 않고 {@link ErrorCode#ACCOUNT_LOCKED}로 응답한다.
+     *
+     * <p>실패 횟수·잠금은 예외를 던지더라도 커밋되어야 하므로 {@link BusinessException}에서는 롤백하지 않는다.
+     */
+    @Transactional(noRollbackFor = BusinessException.class)
     public TokenResponse login(String loginId, String rawPassword) {
-        UserCredential credential = credentialRepository.findByLoginId(loginId).orElse(null);
+        UserCredential credential =
+                credentialRepository.findByLoginIdForUpdate(loginId).orElse(null);
         if (credential == null) {
             passwordEncoder.matches(rawPassword, dummyPasswordHash());
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
         }
+
+        LocalDateTime now = LocalDateTime.now();
+        Long userId = credential.getUser().getId();
+        if (credential.releaseExpiredLock(now, loginLockProperties.duration())) {
+            log.info("Login lock expired and released. userId={}", userId);
+        }
+        if (credential.isLocked(now, loginLockProperties.duration())) {
+            throw new BusinessException(ErrorCode.ACCOUNT_LOCKED);
+        }
         if (!passwordEncoder.matches(rawPassword, credential.getPassword())) {
+            if (credential.recordLoginFailure(now, loginLockProperties.maxFailedAttempts())) {
+                log.warn(
+                        "Account locked after consecutive login failures. userId={}, failedLoginCount={}",
+                        userId,
+                        credential.getFailedLoginCount());
+                throw new BusinessException(ErrorCode.ACCOUNT_LOCKED);
+            }
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
         }
+
+        credential.recordLoginSuccess();
         return tokenService.issue(credential.getUser());
     }
 
