@@ -26,7 +26,8 @@ class NotificationSchedulingConfigTest {
                     NotificationProperties.class,
                     () -> new NotificationProperties(
                             "notification-sender",
-                            new NotificationProperties.Sse(Duration.ofMinutes(30), Duration.ofMillis(50))));
+                            new NotificationProperties.Sse(Duration.ofMinutes(30), Duration.ofMillis(50)),
+                            new NotificationProperties.Email(false, null, Duration.ofSeconds(1))));
 
     @Test
     void 스케줄링이_켜져_있으면_하트비트를_주기적으로_보낸다() {

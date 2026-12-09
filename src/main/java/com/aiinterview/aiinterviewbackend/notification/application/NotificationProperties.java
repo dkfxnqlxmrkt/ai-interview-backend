@@ -8,9 +8,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *
  * @param consumerGroup {@code report.generated}를 소비하는 Consumer Group. {@code processed_events.consumer_group}에도 이 값을 쓴다
  * @param sse SSE 연결 유지 설정
+ * @param email 리포트 완료 이메일 설정
  */
 @ConfigurationProperties("app.notification")
-public record NotificationProperties(String consumerGroup, Sse sse) {
+public record NotificationProperties(String consumerGroup, Sse sse, Email email) {
 
     public NotificationProperties {
         if (consumerGroup == null || consumerGroup.isBlank()) {
@@ -18,6 +19,9 @@ public record NotificationProperties(String consumerGroup, Sse sse) {
         }
         if (sse == null) {
             throw new IllegalArgumentException("app.notification.sse 설정이 필요합니다.");
+        }
+        if (email == null) {
+            throw new IllegalArgumentException("app.notification.email 설정이 필요합니다.");
         }
     }
 
@@ -33,6 +37,23 @@ public record NotificationProperties(String consumerGroup, Sse sse) {
             }
             if (heartbeatInterval == null || !heartbeatInterval.isPositive()) {
                 throw new IllegalArgumentException("app.notification.sse.heartbeat-interval은 0보다 커야 합니다.");
+            }
+        }
+    }
+
+    /**
+     * @param enabled 켜져 있으면 {@code COMPLETED} 리포트를 이메일로도 알린다. SMTP 설정({@code MAIL_*})이 필요하다
+     * @param from 보내는 사람 주소
+     * @param retryDelay 발송 실패 시 첫 재시도까지 기다리는 시간. 재시도마다 2배로 늘린다
+     */
+    public record Email(boolean enabled, String from, Duration retryDelay) {
+
+        public Email {
+            if (enabled && (from == null || from.isBlank())) {
+                throw new IllegalArgumentException("app.notification.email.from 설정이 필요합니다.");
+            }
+            if (retryDelay == null || retryDelay.isNegative()) {
+                throw new IllegalArgumentException("app.notification.email.retry-delay는 0 이상이어야 합니다.");
             }
         }
     }

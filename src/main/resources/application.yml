@@ -28,6 +28,20 @@ spring:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
 
+  # 리포트 완료 이메일용 SMTP (app.notification.email.enabled=true일 때만 사용)
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      # SMTP 서버가 응답하지 않을 때 발송 스레드가 오래 묶이지 않도록 제한한다 (ms).
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+
   security:
     oauth2:
       client:
@@ -80,6 +94,12 @@ app:
       timeout: 30m
       # 하트비트(주석 라인) 간격. 프록시 유휴 타임아웃(Nginx 기본 60s)보다 짧게 둔다.
       heartbeat-interval: 25s
+    email:
+      # COMPLETED 리포트를 이메일로도 알린다. 운영에서는 APP_NOTIFICATION_EMAIL_ENABLED=true와 MAIL_* 환경변수(SMTP)로 켠다.
+      enabled: false
+      from: ${MAIL_FROM:}
+      # 발송 실패 시 3회 재시도. 간격은 1s → 2s → 4s
+      retry-delay: 1s
   ai-worker:
     # AI Worker(FastAPI) 내부 API 주소. k3s에서는 ClusterIP Service 주소
     base-url: ${AI_WORKER_BASE_URL}
@@ -93,6 +113,11 @@ logging:
       console: com.aiinterview.aiinterviewbackend.global.logging.JsonLogFormatter
 
 management:
+  health:
+    mail:
+      # 이메일은 부가 알림이므로 SMTP 상태로 서비스 헬스(readiness)를 DOWN으로 만들지 않는다.
+      # 켜 두면 이메일을 쓰지 않는 환경(MAIL_HOST 없음)에서도 SMTP 연결을 시도해 항상 DOWN이 된다.
+      enabled: false
   endpoints:
     web:
       exposure:
