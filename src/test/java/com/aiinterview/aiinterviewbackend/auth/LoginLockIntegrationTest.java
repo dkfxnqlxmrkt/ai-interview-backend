@@ -1,5 +1,6 @@
 package com.aiinterview.aiinterviewbackend.auth;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -10,13 +11,15 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** 일반 로그인 연속 실패 잠금 정책 (5회 실패 시 잠금, 30분 후 자동 해제). */
+/** 일반 로그인 연속 실패 잠금 정책 (5회 실패 시 잠금, 30분 후 자동 해제, 관리자 해제). */
 @IntegrationTest
 class LoginLockIntegrationTest {
 
@@ -33,7 +36,7 @@ class LoginLockIntegrationTest {
     JdbcTemplate jdbcTemplate;
 
     @Test
-    void 다섯_번_연속_실패하면_잠기고_맞는_비밀번호도_거부된다() throws Exception {
+    void 다섯_번_연속_실패하면_잠기고_관리자가_해제하면_다시_로그인된다() throws Exception {
         String loginId = signup();
         failLogin(loginId, 4, "INVALID_CREDENTIALS");
 
@@ -43,6 +46,15 @@ class LoginLockIntegrationTest {
         login(loginId, PASSWORD)
                 .andExpect(status().isLocked())
                 .andExpect(jsonPath("$.code").value("ACCOUNT_LOCKED"));
+
+        mockMvc.perform(patch("/api/v1/admin/users/{userId}/unlock", userIdOf(loginId))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminAccessToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.loginId").value(loginId))
+                .andExpect(jsonPath("$.locked").value(false))
+                .andExpect(jsonPath("$.lockedAt").doesNotExist());
+
+        login(loginId, PASSWORD).andExpect(status().isOk());
     }
 
     @Test
@@ -110,6 +122,24 @@ class LoginLockIntegrationTest {
                                 loginId + "@example.com"))))
                 .andExpect(status().isCreated());
         return loginId;
+    }
+
+    /** 새 사용자를 만들어 DB에서 관리자로 지정한 뒤 로그인한다. (운영의 관리자 지정 절차와 같음) */
+    private String adminAccessToken() throws Exception {
+        String loginId = signup();
+        jdbcTemplate.update("UPDATE users SET role = 'ROLE_ADMIN' WHERE idx = ?", userIdOf(loginId));
+        String body = login(loginId, PASSWORD)
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        JsonNode tokens = jsonMapper.readTree(body);
+        return tokens.get("accessToken").asString();
+    }
+
+    private Long userIdOf(String loginId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT user_idx FROM user_credentials WHERE login_id = ?", Long.class, loginId);
     }
 
     private ResultActions login(String loginId, String password) throws Exception {

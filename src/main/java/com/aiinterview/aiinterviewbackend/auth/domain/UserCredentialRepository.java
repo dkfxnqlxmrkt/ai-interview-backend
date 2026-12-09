@@ -1,6 +1,8 @@
 package com.aiinterview.aiinterviewbackend.auth.domain;
 
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -13,6 +15,13 @@ public interface UserCredentialRepository extends JpaRepository<UserCredential, 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from UserCredential c join fetch c.user where c.loginId = :loginId")
     Optional<UserCredential> findByLoginIdForUpdate(@Param("loginId") String loginId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from UserCredential c where c.user.id = :userId")
+    Optional<UserCredential> findByUserIdForUpdate(@Param("userId") Long userId);
+
+    @Query("select c from UserCredential c where c.user.id in :userIds")
+    List<UserCredential> findAllByUserIds(@Param("userIds") Collection<Long> userIds);
 
     boolean existsByLoginId(String loginId);
 }
