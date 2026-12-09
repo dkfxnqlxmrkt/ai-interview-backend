@@ -24,7 +24,7 @@ AI 면접 시스템의 Spring Boot 백엔드 레포지토리. (멀티레포 구�
   - 테스트 데이터는 공유 DB에 남으므로 아이디·이메일은 UUID로 매번 다르게 만든다.
 - 로컬 실행: `local` 프로필 + `localhost:5432` PostgreSQL(`ai-interview-infra`의 docker compose) 필요. DB 접속 정보는 `application-local.yml`에만 있다.
   - 필수 환경변수: `DB_PASSWORD`, `JWT_SECRET`(32바이트 이상), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
-  - `local` 외 프로필은 `OAUTH2_REDIRECT_URI`, `CORS_ALLOWED_ORIGINS`도 필요하고, 로그가 JSON(설계 문서 4-2 형식)으로 출력된다.
+  - `local` 외 프로필은 `OAUTH2_REDIRECT_URI`, `CORS_ALLOWED_ORIGINS`, `AI_WORKER_BASE_URL`도 필요하고, 로그가 JSON(설계 문서 4-2 형식)으로 출력된다.
 
 ## 프로젝트 구조
 
