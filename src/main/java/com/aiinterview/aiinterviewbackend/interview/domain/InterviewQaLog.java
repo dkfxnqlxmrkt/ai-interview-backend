@@ -8,6 +8,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -16,7 +17,8 @@ import lombok.NoArgsConstructor;
 /**
  * 면접 문항(질문 1개와 그 답변). 질문을 출제할 때 행이 만들어지고 답변·분석 결과가 채워진다.
  *
- * <p>분석 필드(점수, 피드백, 감정·의도 등)는 AI Worker가 기록하므로 Core API는 필요한 컬럼만 매핑한다.
+ * <p>분석 필드(점수, 피드백, 감정·의도 등)는 AI Worker가 기록하므로 Core API는 조회에 필요한 컬럼만 읽기 전용으로 매핑한다.
+ * 쓰기 책임은 설계 문서 3-3의 4-1을 따른다.
  */
 @Entity
 @Table(name = "interview_qa_logs")
@@ -53,6 +55,20 @@ public class InterviewQaLog {
     @Column(name = "answer_text")
     private String answerText;
 
+    @Column(name = "answer_word_count", nullable = false)
+    private int answerWordCount;
+
+    @Column(name = "answer_time_sec", nullable = false)
+    private int answerTimeSec;
+
+    /** AI Worker가 채점 후 기록한다. Core API는 읽기만 한다. */
+    @Column(name = "score", precision = 5, scale = 2, insertable = false, updatable = false)
+    private BigDecimal score;
+
+    /** AI Worker가 채점 후 기록한다. Core API는 읽기만 한다. */
+    @Column(name = "ai_feedback", insertable = false, updatable = false)
+    private String aiFeedback;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "analysis_status", nullable = false, length = 20)
     private AnalysisStatus analysisStatus;
@@ -80,7 +96,8 @@ public class InterviewQaLog {
         return answerText != null;
     }
 
-    static int countWords(String text) {
+    /** 공백 기준 단어 수. 공백만 있거나 null이면 0 */
+    public static int countWords(String text) {
         String trimmed = text == null ? "" : text.strip();
         return trimmed.isEmpty() ? 0 : trimmed.split("\\s+").length;
     }
