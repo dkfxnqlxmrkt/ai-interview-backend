@@ -25,6 +25,7 @@ class NotificationSchedulingConfigTest {
             .withBean(
                     NotificationProperties.class,
                     () -> new NotificationProperties(
+                            "notification-sender",
                             new NotificationProperties.Sse(Duration.ofMinutes(30), Duration.ofMillis(50))));
 
     @Test

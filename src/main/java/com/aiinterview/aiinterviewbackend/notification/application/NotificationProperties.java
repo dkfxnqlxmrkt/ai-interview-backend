@@ -6,12 +6,16 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /**
  * 알림 설정 ({@code app.notification}). SSE 규격은 설계 문서 3-2의 2-3.
  *
+ * @param consumerGroup {@code report.generated}를 소비하는 Consumer Group. {@code processed_events.consumer_group}에도 이 값을 쓴다
  * @param sse SSE 연결 유지 설정
  */
 @ConfigurationProperties("app.notification")
-public record NotificationProperties(Sse sse) {
+public record NotificationProperties(String consumerGroup, Sse sse) {
 
     public NotificationProperties {
+        if (consumerGroup == null || consumerGroup.isBlank()) {
+            throw new IllegalArgumentException("app.notification.consumer-group 설정이 필요합니다.");
+        }
         if (sse == null) {
             throw new IllegalArgumentException("app.notification.sse 설정이 필요합니다.");
         }

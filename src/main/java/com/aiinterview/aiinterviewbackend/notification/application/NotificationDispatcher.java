@@ -1,0 +1,46 @@
+package com.aiinterview.aiinterviewbackend.notification.application;
+
+import java.math.BigDecimal;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
+
+/**
+ * 커밋이 확정된 알림을 사용자의 SSE 연결로 보낸다 (설계 문서 3-2의 2-3). 연결이 없으면 보내지 않고, 클라이언트는 재연결 후 세션 조회 API로 상태를
+ * 확인한다.
+ */
+@Component
+@RequiredArgsConstructor
+public class NotificationDispatcher {
+
+    public static final String REPORT_READY = "REPORT_READY";
+    public static final String REPORT_FAILED = "REPORT_FAILED";
+
+    private final SseEmitterRegistry registry;
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void dispatch(ReportNotification notification) {
+        switch (notification.type()) {
+            case READY ->
+                registry.send(
+                        notification.userId(),
+                        REPORT_READY,
+                        notification.eventId(),
+                        new ReportReadyData(
+                                notification.sessionId(), notification.reportId(), notification.totalScore()));
+            case FAILED ->
+                registry.send(
+                        notification.userId(),
+                        REPORT_FAILED,
+                        notification.eventId(),
+                        new ReportFailedData(notification.sessionId()));
+        }
+    }
+
+    /** SSE {@code REPORT_READY} 데이터 */
+    public record ReportReadyData(Long sessionId, Long reportId, BigDecimal totalScore) {}
+
+    /** SSE {@code REPORT_FAILED} 데이터 */
+    public record ReportFailedData(Long sessionId) {}
+}

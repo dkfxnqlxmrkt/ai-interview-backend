@@ -73,6 +73,8 @@ app:
         multiplier: 2
         max-retries: 3
   notification:
+    # report.generated Consumer Group (설계 문서 3-3의 1장). processed_events.consumer_group에도 기록된다.
+    consumer-group: notification-sender
     sse:
       # 연결 유지 시간. 지나면 서버가 닫고 클라이언트가 재연결한다 (설계 문서 3-2의 2-3).
       timeout: 30m
