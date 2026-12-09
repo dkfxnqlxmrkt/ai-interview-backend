@@ -72,11 +72,30 @@ public class KafkaEventPublisher {
         return traceId != null ? traceId : TraceIdFilter.newTraceId();
     }
 
-    /** 콜백은 Producer I/O 스레드에서 실행되므로 traceId·eventId를 MDC에 다시 넣어 JSON 로그 필드로 남긴다. */
+    /**
+     * traceId·eventId를 MDC에 넣어 JSON 로그 필드로 남긴다. 콜백은 Producer I/O 스레드에서 실행될 수 있어 MDC가 비어 있다.
+     *
+     * <p>브로커 장애 시에는 실패한 future가 바로 완료돼 요청 스레드에서 실행되기도 한다. 이때 요청의 MDC를 지우면 이후 로그(접근 로그 등)에서
+     * traceId가 빠지므로, 로그를 남긴 뒤 원래 값으로 되돌린다.
+     */
     private static void logFailure(String topic, String key, String eventId, String traceId, Throwable ex) {
-        try (MDC.MDCCloseable trace = MDC.putCloseable(TraceIdFilter.MDC_KEY, traceId);
-                MDC.MDCCloseable event = MDC.putCloseable(EVENT_ID_MDC_KEY, eventId)) {
+        String previousTraceId = MDC.get(TraceIdFilter.MDC_KEY);
+        String previousEventId = MDC.get(EVENT_ID_MDC_KEY);
+        MDC.put(TraceIdFilter.MDC_KEY, traceId);
+        MDC.put(EVENT_ID_MDC_KEY, eventId);
+        try {
             log.error("Kafka publish failed. topic={}, key={}, eventId={}", topic, key, eventId, ex);
+        } finally {
+            restore(TraceIdFilter.MDC_KEY, previousTraceId);
+            restore(EVENT_ID_MDC_KEY, previousEventId);
+        }
+    }
+
+    private static void restore(String key, String previous) {
+        if (previous == null) {
+            MDC.remove(key);
+        } else {
+            MDC.put(key, previous);
         }
     }
 }

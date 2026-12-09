@@ -10,12 +10,14 @@ import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.MDC;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 브로커에 연결할 수 없어도 발행기가 예외를 던지지 않는지 확인한다. AFTER_COMMIT 리스너에서 예외가 나면 커밋된 요청이 500으로 응답하기 때문이다.
+ * 브로커에 연결할 수 없을 때 발행기가 요청에 영향을 주지 않는지 확인한다. AFTER_COMMIT 리스너에서 예외가 나면 커밋된 요청이 500으로 응답하고,
+ * MDC를 지우면 그 요청의 이후 로그에서 traceId가 빠진다.
  */
 class KafkaEventPublisherTest {
 
@@ -37,6 +39,7 @@ class KafkaEventPublisherTest {
     @AfterEach
     void tearDown() {
         producerFactory.destroy();
+        MDC.clear();
     }
 
     @Test
@@ -47,5 +50,15 @@ class KafkaEventPublisherTest {
                 .doesNotThrowAnyException();
 
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(MAX_BLOCK.plusSeconds(2));
+    }
+
+    @Test
+    void 발행_실패_로그를_남긴_뒤에도_요청의_MDC는_그대로다() {
+        MDC.put("traceId", "request-trace");
+
+        publisher.publish("answer.submitted", "1", "ANSWER_SUBMITTED", Map.of("sessionId", 1));
+
+        assertThat(MDC.get("traceId")).isEqualTo("request-trace");
+        assertThat(MDC.get("eventId")).isNull();
     }
 }
