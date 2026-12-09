@@ -143,7 +143,7 @@ class InterviewFinishApiIntegrationTest {
     }
 
     @Test
-    void 분석_중_재발행_간격이_지나면_다시_발행하고_종료_시각은_유지한다() throws Exception {
+    void 분석_중_재발행_간격이_지나면_종료_시각을_갱신해_다시_발행한다() throws Exception {
         submitAnswer(firstQaLogId, "답변");
         finish(sessionId).andExpect(status().isAccepted());
         LocalDateTime twoMinutesAgo = setFinishedAt(LocalDateTime.now().minusMinutes(2));
@@ -154,10 +154,24 @@ class InterviewFinishApiIntegrationTest {
                 .andExpect(jsonPath("$.status").value("ANALYZING"));
 
         assertThat(sessionStatus()).isEqualTo("ANALYZING");
-        assertThat(finishedAt()).isEqualTo(twoMinutesAgo);
+        assertThat(finishedAt()).isAfter(twoMinutesAgo.plusMinutes(1));
         assertThat(events.stream(InterviewCompletedEvent.class))
                 .containsExactly(
                         new InterviewCompletedEvent(sessionId, user.id(), Occupation.ICT, Experience.EXPERIENCED, 1));
+    }
+
+    @Test
+    void 재발행한_직후에_다시_종료하면_발행하지_않는다() throws Exception {
+        submitAnswer(firstQaLogId, "답변");
+        finish(sessionId).andExpect(status().isAccepted());
+        setFinishedAt(LocalDateTime.now().minusMinutes(2));
+        finish(sessionId).andExpect(status().isAccepted());
+        events.clear();
+
+        finish(sessionId).andExpect(status().isAccepted());
+        finish(sessionId).andExpect(status().isAccepted());
+
+        assertThat(events.stream(InterviewCompletedEvent.class)).isEmpty();
     }
 
     // ---------- FAILED / COMPLETED ----------

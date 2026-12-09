@@ -83,10 +83,17 @@ public class InterviewSession {
         this.finishedAt = now;
     }
 
-    /** {@code ANALYZING}이고 {@code finished_at}부터 {@code interval}이 지났으면 분석 요청을 재발행할 수 있다. */
-    public boolean isReanalysisDue(LocalDateTime now, Duration interval) {
-        return status == SessionStatus.ANALYZING
-                && finishedAt != null
-                && !finishedAt.plus(interval).isAfter(now);
+    /**
+     * {@code ANALYZING}에서 분석 요청 재발행을 시도한다. {@code finished_at}부터 {@code interval}이 지났으면 {@code finished_at}을
+     * {@code now}로 갱신하고 {@code true}를 반환한다. 갱신하지 않으면 간격이 지난 뒤 호출할 때마다 재발행되기 때문이다.
+     */
+    public boolean renewAnalysisRequest(LocalDateTime now, Duration interval) {
+        if (status != SessionStatus.ANALYZING
+                || finishedAt == null
+                || finishedAt.plus(interval).isAfter(now)) {
+            return false;
+        }
+        this.finishedAt = now;
+        return true;
     }
 }

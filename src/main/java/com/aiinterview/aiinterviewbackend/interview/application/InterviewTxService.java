@@ -144,7 +144,7 @@ public class InterviewTxService {
                 publishInterviewCompleted(session, answeredCount);
             }
             case ANALYZING -> {
-                if (session.isReanalysisDue(now, reanalysisInterval)) {
+                if (session.renewAnalysisRequest(now, reanalysisInterval)) {
                     publishInterviewCompleted(session, answeredCount);
                 }
             }
