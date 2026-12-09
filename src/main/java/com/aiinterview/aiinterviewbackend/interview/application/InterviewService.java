@@ -1,0 +1,38 @@
+package com.aiinterview.aiinterviewbackend.interview.application;
+
+import com.aiinterview.aiinterviewbackend.aiworker.AiWorkerApi.FirstQuestionRequest;
+import com.aiinterview.aiinterviewbackend.aiworker.AiWorkerApi.GeneratedQuestion;
+import com.aiinterview.aiinterviewbackend.aiworker.AiWorkerApi.NextQuestionRequest;
+import com.aiinterview.aiinterviewbackend.aiworker.AiWorkerClient;
+import com.aiinterview.aiinterviewbackend.interview.domain.Experience;
+import com.aiinterview.aiinterviewbackend.interview.domain.Occupation;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+/**
+ * 면접 세션 생성과 질문 출제 (설계 문서 3-2 §2).
+ *
+ * <p>AI Worker 호출은 트랜잭션 밖에서 하고, 응답을 받은 뒤 {@link InterviewTxService}의 짧은 트랜잭션으로 저장한다.
+ * AI Worker가 실패하면 세션·문항은 저장되지 않는다.
+ */
+@Service
+@RequiredArgsConstructor
+public class InterviewService {
+
+    private final InterviewTxService txService;
+    private final AiWorkerClient aiWorkerClient;
+    private final InterviewProperties properties;
+
+    public SessionCreatedResponse createSession(Long userId, Occupation occupation, Experience experience) {
+        int maxQuestions = properties.maxQuestions();
+        GeneratedQuestion question = aiWorkerClient.firstQuestion(new FirstQuestionRequest(occupation, experience));
+        return txService.createSession(userId, occupation, experience, question, maxQuestions);
+    }
+
+    public QuestionResponse nextQuestion(Long userId, Long sessionId) {
+        int maxQuestions = properties.maxQuestions();
+        NextQuestionRequest request = txService.prepareNextQuestion(userId, sessionId, maxQuestions);
+        GeneratedQuestion question = aiWorkerClient.nextQuestion(request);
+        return txService.appendQuestion(userId, sessionId, request.nextStep(), question, maxQuestions);
+    }
+}
