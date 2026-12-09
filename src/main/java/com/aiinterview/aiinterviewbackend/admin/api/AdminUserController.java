@@ -21,15 +21,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AdminUserController {
 
-    private static final int MAX_PAGE_SIZE = 100;
-
     private final AdminUserService adminUserService;
 
     /** 전체 사용자 목록. 가입일 내림차순. */
     @GetMapping
     public PageResponse<AdminUserResponse> getUsers(
-            @RequestParam(defaultValue = "0") @Min(0) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(MAX_PAGE_SIZE) int size) {
+            @RequestParam(defaultValue = "0") @Min(0) @Max(PageResponse.MAX_PAGE) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(PageResponse.MAX_PAGE_SIZE) int size) {
         return adminUserService.getUsers(page, size);
     }
 

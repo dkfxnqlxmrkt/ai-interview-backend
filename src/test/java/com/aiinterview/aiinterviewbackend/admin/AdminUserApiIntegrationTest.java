@@ -85,6 +85,16 @@ class AdminUserApiIntegrationTest {
     }
 
     @Test
+    void 페이지_번호가_너무_커서_offset이_int_범위를_넘으면_400() throws Exception {
+        mockMvc.perform(get("/api/v1/admin/users")
+                        .param("page", "21474836")
+                        .param("size", "100")
+                        .header(HttpHeaders.AUTHORIZATION, adminAccessToken()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+    }
+
+    @Test
     void 페이지_번호가_숫자가_아니면_400() throws Exception {
         mockMvc.perform(get("/api/v1/admin/users")
                         .param("page", "abc")
