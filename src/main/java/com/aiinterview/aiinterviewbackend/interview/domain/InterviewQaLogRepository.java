@@ -27,4 +27,16 @@ public interface InterviewQaLogRepository extends JpaRepository<InterviewQaLog, 
              WHERE q.id = :id AND q.answerText IS NULL
             """)
     int submitAnswer(Long id, String answerText, int answerWordCount, int answerTimeSec);
+
+    /** 답변한 문항 수. 종료 후에는 분석 대상({@code SKIPPED} 제외) 문항 수와 같다. */
+    int countBySessionIdAndAnswerTextIsNotNull(Long sessionId);
+
+    /** 면접 종료 시 미답변 문항을 분석 대상에서 뺀다. */
+    @Modifying(flushAutomatically = true)
+    @Query("""
+            UPDATE InterviewQaLog q
+               SET q.analysisStatus = com.aiinterview.aiinterviewbackend.interview.domain.AnalysisStatus.SKIPPED
+             WHERE q.sessionId = :sessionId AND q.answerText IS NULL
+            """)
+    int skipUnanswered(Long sessionId);
 }

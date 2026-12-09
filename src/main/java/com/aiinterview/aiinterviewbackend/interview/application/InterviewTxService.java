@@ -7,11 +7,14 @@ import com.aiinterview.aiinterviewbackend.global.error.BusinessException;
 import com.aiinterview.aiinterviewbackend.global.error.ErrorCode;
 import com.aiinterview.aiinterviewbackend.interview.domain.AnswerSubmittedEvent;
 import com.aiinterview.aiinterviewbackend.interview.domain.Experience;
+import com.aiinterview.aiinterviewbackend.interview.domain.InterviewCompletedEvent;
 import com.aiinterview.aiinterviewbackend.interview.domain.InterviewQaLog;
 import com.aiinterview.aiinterviewbackend.interview.domain.InterviewQaLogRepository;
 import com.aiinterview.aiinterviewbackend.interview.domain.InterviewSession;
 import com.aiinterview.aiinterviewbackend.interview.domain.InterviewSessionRepository;
 import com.aiinterview.aiinterviewbackend.interview.domain.Occupation;
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -106,6 +109,53 @@ public class InterviewTxService {
                 session.getExperience(),
                 qaLog.getQuestionText(),
                 answerText));
+    }
+
+    /**
+     * 면접을 종료하고 종합 리포트 생성을 요청한다. 상태별 처리는 설계 문서 3-3의 4-3을 따른다.
+     *
+     * <ul>
+     *   <li>{@code IN_PROGRESS}: 답변이 없으면 409. 미답변 문항을 {@code SKIPPED}로 바꾸고 {@code ANALYZING}으로 전환한 뒤 발행
+     *   <li>{@code FAILED}: {@code ANALYZING}으로 전환하고 {@code finished_at}을 갱신한 뒤 재발행
+     *   <li>{@code ANALYZING}: {@code finished_at}부터 {@code reanalysisInterval}이 지났을 때만 재발행 (상태는 그대로)
+     *   <li>{@code COMPLETED}: 409
+     * </ul>
+     *
+     * <p>세션 행을 잠가 같은 세션의 답변 제출과 순서를 맞춘다. AI Worker의 상태 변경도 이 잠금이 풀린 뒤에 반영된다.
+     */
+    @Transactional
+    public SessionFinishedResponse finish(Long userId, Long sessionId, Duration reanalysisInterval) {
+        InterviewSession session = sessionRepository
+                .findByIdAndUserIdForUpdate(sessionId, userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
+        LocalDateTime now = LocalDateTime.now();
+        int answeredCount = qaLogRepository.countBySessionIdAndAnswerTextIsNotNull(sessionId);
+        switch (session.getStatus()) {
+            case IN_PROGRESS -> {
+                if (answeredCount == 0) {
+                    throw new BusinessException(ErrorCode.NO_ANSWER_SUBMITTED);
+                }
+                qaLogRepository.skipUnanswered(sessionId);
+                session.startAnalysis(now);
+                publishInterviewCompleted(session, answeredCount);
+            }
+            case FAILED -> {
+                session.startAnalysis(now);
+                publishInterviewCompleted(session, answeredCount);
+            }
+            case ANALYZING -> {
+                if (session.isReanalysisDue(now, reanalysisInterval)) {
+                    publishInterviewCompleted(session, answeredCount);
+                }
+            }
+            case COMPLETED -> throw new BusinessException(ErrorCode.INVALID_SESSION_STATUS);
+        }
+        return SessionFinishedResponse.from(session);
+    }
+
+    private void publishInterviewCompleted(InterviewSession session, int answeredCount) {
+        eventPublisher.publishEvent(new InterviewCompletedEvent(
+                session.getId(), session.getUserId(), session.getOccupation(), session.getExperience(), answeredCount));
     }
 
     /** @return 다음 문항 번호 */

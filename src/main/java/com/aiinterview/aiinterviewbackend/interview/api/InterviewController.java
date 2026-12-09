@@ -3,6 +3,7 @@ package com.aiinterview.aiinterviewbackend.interview.api;
 import com.aiinterview.aiinterviewbackend.interview.application.InterviewService;
 import com.aiinterview.aiinterviewbackend.interview.application.QuestionResponse;
 import com.aiinterview.aiinterviewbackend.interview.application.SessionCreatedResponse;
+import com.aiinterview.aiinterviewbackend.interview.application.SessionFinishedResponse;
 import com.aiinterview.aiinterviewbackend.interview.domain.Experience;
 import com.aiinterview.aiinterviewbackend.interview.domain.Occupation;
 import jakarta.validation.Valid;
@@ -21,7 +22,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 면접 세션 생성·질문 출제·답변 제출 API (설계 문서 3-2의 2장). */
+/** 면접 세션 생성·질문 출제·답변 제출·종료 API (설계 문서 3-2의 2장). */
 @RestController
 @RequestMapping("/api/v1/interviews/sessions")
 @RequiredArgsConstructor
@@ -54,6 +55,13 @@ public class InterviewController {
         interviewService.submitAnswer(
                 userId(jwt), sessionId, request.qaLogId(), request.answerText(), request.answerTimeSec());
         return ResponseEntity.accepted().build();
+    }
+
+    /** 면접을 종료하고 종합 리포트 생성을 요청한다. 분석은 비동기로 진행되므로 202를 반환한다. */
+    @PostMapping("/{sessionId}/finish")
+    public ResponseEntity<SessionFinishedResponse> finish(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable Long sessionId) {
+        return ResponseEntity.accepted().body(interviewService.finish(userId(jwt), sessionId));
     }
 
     private Long userId(Jwt jwt) {
