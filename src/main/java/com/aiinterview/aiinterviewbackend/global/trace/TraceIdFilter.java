@@ -42,10 +42,15 @@ public class TraceIdFilter extends OncePerRequestFilter {
         }
     }
 
+    /** HTTP 요청 밖(스케줄러 등)에서 traceId가 필요할 때도 같은 형식으로 만든다. */
+    public static String newTraceId() {
+        return UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+    }
+
     private String resolveTraceId(String headerValue) {
         if (headerValue != null && VALID_TRACE_ID.matcher(headerValue).matches()) {
             return headerValue;
         }
-        return UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+        return newTraceId();
     }
 }
