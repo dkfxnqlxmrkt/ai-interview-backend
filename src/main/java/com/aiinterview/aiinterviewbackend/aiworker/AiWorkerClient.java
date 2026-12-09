@@ -19,7 +19,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 /**
- * AI Worker 내부 동기 API 클라이언트 (설계 문서 3-2 §3).
+ * AI Worker 내부 동기 API 클라이언트 (설계 문서 3-2의 3장).
  *
  * <p>DB 트랜잭션 밖에서 호출한다. 재시도하지 않으며, 실패는 아래처럼 {@link BusinessException}으로 바꾼다.
  *

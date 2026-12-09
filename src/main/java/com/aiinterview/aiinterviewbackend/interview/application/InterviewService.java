@@ -10,7 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /**
- * 면접 세션 생성과 질문 출제 (설계 문서 3-2 §2).
+ * 면접 세션 생성과 질문 출제 (설계 문서 3-2의 2장).
  *
  * <p>AI Worker 호출은 트랜잭션 밖에서 하고, 응답을 받은 뒤 {@link InterviewTxService}의 짧은 트랜잭션으로 저장한다.
  * AI Worker가 실패하면 세션·문항은 저장되지 않는다.

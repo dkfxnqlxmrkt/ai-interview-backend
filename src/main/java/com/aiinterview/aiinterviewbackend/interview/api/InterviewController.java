@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 면접 세션 생성·질문 출제 API (설계 문서 3-2 §2). */
+/** 면접 세션 생성·질문 출제 API (설계 문서 3-2의 2장). */
 @RestController
 @RequestMapping("/api/v1/interviews/sessions")
 @RequiredArgsConstructor

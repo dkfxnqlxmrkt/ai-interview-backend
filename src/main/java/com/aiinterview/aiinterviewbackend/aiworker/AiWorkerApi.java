@@ -5,7 +5,7 @@ import com.aiinterview.aiinterviewbackend.interview.domain.Occupation;
 import com.aiinterview.aiinterviewbackend.interview.domain.QuestionType;
 import java.util.List;
 
-/** AI Worker 내부 API 요청·응답 형식 (설계 문서 3-2 §3). */
+/** AI Worker 내부 API 요청·응답 형식 (설계 문서 3-2의 3장). */
 public final class AiWorkerApi {
 
     private AiWorkerApi() {}

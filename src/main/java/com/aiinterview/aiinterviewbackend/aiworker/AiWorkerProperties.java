@@ -4,7 +4,7 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * AI Worker(FastAPI) 내부 API 호출 설정 ({@code app.ai-worker}). 설계 문서 3-2 §3.
+ * AI Worker(FastAPI) 내부 API 호출 설정 ({@code app.ai-worker}). 설계 문서 3-2의 3장.
  *
  * @param baseUrl AI Worker 주소 (k3s ClusterIP Service)
  * @param connectTimeout 연결 시간 제한. 초과하면 503 AI_WORKER_UNAVAILABLE
