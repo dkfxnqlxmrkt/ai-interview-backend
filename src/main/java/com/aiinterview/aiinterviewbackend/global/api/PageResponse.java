@@ -11,6 +11,12 @@ import org.springframework.data.domain.Page;
  */
 public record PageResponse<T>(List<T> content, int page, int size, long totalElements, int totalPages) {
 
+    /** 페이지 크기({@code size}) 상한 */
+    public static final int MAX_PAGE_SIZE = 100;
+
+    /** 페이지 번호({@code page}) 상한. 넘으면 offset({@code page * size})이 int 범위를 벗어나 JPA가 쿼리를 만들지 못한다. */
+    public static final int MAX_PAGE = Integer.MAX_VALUE / MAX_PAGE_SIZE - 1;
+
     public static <E, T> PageResponse<T> of(Page<E> page, Function<? super E, ? extends T> mapper) {
         return new PageResponse<>(
                 page.getContent().stream().<T>map(mapper).toList(),

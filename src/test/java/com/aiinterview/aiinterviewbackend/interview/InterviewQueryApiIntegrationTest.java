@@ -100,8 +100,15 @@ class InterviewQueryApiIntegrationTest {
                 .andExpect(jsonPath("$.totalElements").value(0));
     }
 
+    @Test
+    void 마지막으로_허용되는_페이지는_빈_목록으로_조회한다() throws Exception {
+        fetch(SESSIONS + "?page=21474835&size=100")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty());
+    }
+
     @ParameterizedTest
-    @CsvSource({"page=-1", "size=0", "size=101", "page=abc"})
+    @CsvSource({"page=-1", "size=0", "size=101", "page=abc", "page=21474836&size=100"})
     void 페이지_값이_올바르지_않으면_400(String query) throws Exception {
         fetch(SESSIONS + "?" + query)
                 .andExpect(status().isBadRequest())

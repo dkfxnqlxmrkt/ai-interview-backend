@@ -35,8 +35,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class InterviewController {
 
-    private static final int MAX_PAGE_SIZE = 100;
-
     private final InterviewService interviewService;
     private final InterviewQueryService queryService;
 
@@ -78,8 +76,8 @@ public class InterviewController {
     @GetMapping
     public PageResponse<SessionSummaryResponse> getSessions(
             @AuthenticationPrincipal Jwt jwt,
-            @RequestParam(defaultValue = "0") @Min(0) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(MAX_PAGE_SIZE) int size) {
+            @RequestParam(defaultValue = "0") @Min(0) @Max(PageResponse.MAX_PAGE) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(PageResponse.MAX_PAGE_SIZE) int size) {
         return queryService.getSessions(userId(jwt), page, size);
     }
 
