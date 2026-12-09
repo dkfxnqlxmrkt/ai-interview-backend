@@ -11,6 +11,18 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+    producer:
+      # 값은 KafkaEventPublisher가 만든 JSON 문자열이다. Spring 타입 헤더(__TypeId__)를 붙이지 않는다 (설계 문서 3-3의 2장).
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+        # 브로커 장애 시 요청 스레드(AFTER_COMMIT 리스너)가 오래 막히지 않도록 메타데이터·버퍼 대기를 2초로 제한한다.
+        max.block.ms: 2000
+
   security:
     oauth2:
       client:
