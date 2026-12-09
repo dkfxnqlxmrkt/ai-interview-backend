@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 추가 인자: $ARGUMENTS
 
-Jira cloudId: `f5461b81-bba9-46ec-99f0-135d53349543` (프로젝트 AIS만 대상)
+Jira cloudId·전환 이름·이슈 작성 형식은 [../start/references/jira.md](../start/references/jira.md)를 따른다.
 
 ## 절차
 

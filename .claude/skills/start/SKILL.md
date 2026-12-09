@@ -1,6 +1,6 @@
 ---
 name: start
-description: Jira AIS 이슈 작업을 시작한다. 이슈를 확인해 진행 중으로 전환하고 담당자·라벨·일정을 설정한 뒤, develop 최신화 후 규칙에 맞는 작업 브랜치를 생성(또는 기존 브랜치로 재개)한다. 사용법 /start AIS-19
+description: Jira AIS 이슈 작업을 시작한다. 이슈를 확인해 진행 중으로 전환하고 담당자·개인 레이블·일정을 설정한 뒤, develop 최신화 후 규칙에 맞는 작업 브랜치를 생성(또는 기존 브랜치로 재개)한다. 사용법 /start AIS-19
 argument-hint: AIS-<번호>
 disable-model-invocation: true
 ---
@@ -9,11 +9,7 @@ disable-model-invocation: true
 
 대상 이슈: $ARGUMENTS
 
-Jira 공통 값 (프로젝트 AIS만 대상)
-
-- cloudId: `f5461b81-bba9-46ec-99f0-135d53349543`
-- 담당자 accountId: `712020:a5bed4b4-f8e9-4fc3-9b2d-c956ad741e49` (1인 팀이므로 묻지 않고 지정)
-- 시작 날짜 필드: `customfield_10015`, 기한 필드: `duedate`
+Jira cloudId·필드 ID·개인 레이블 규칙·전환 이름은 [references/jira.md](references/jira.md)를 먼저 읽고 따른다.
 
 ## 절차
 
@@ -56,9 +52,9 @@ Jira 공통 값 (프로젝트 AIS만 대상)
 6. **Jira 상태·필드 설정**
    - 상태가 `할 일`이면 `진행 중`으로 전환한다. (transitionJiraIssue, transitionName `진행 중`)
    - 전환한 다음 editJiraIssue로 아래 필드를 설정한다. 진행 중 전환 화면은 `assignee`를 받지 않으므로 전환 요청에 함께 넣지 않는다.
-     - 담당자: 위 accountId
-     - 라벨: 비어 있으면 설정한다. 기존 프로젝트 라벨을 재사용한다(`backend`, `api`, `security`, `database`, `flyway`, `kafka`, `sse`, `qa`, `claude-code` 등). 맞는 라벨이 없을 때만 새로 만든다.
-     - 시작 날짜·기한: 비어 있으면 설정한다. 시작일은 오늘로 하고, 기한은 이슈의 예상 공수와 상위 에픽 일정을 기준으로 정한다.
+     - 담당자: references/jira.md의 accountId
+     - 개인 레이블(`customfield_10131`): 비어 있으면 상위 에픽의 레이블로 설정한다. (references/jira.md의 표 기준) 기본 `labels` 필드는 쓰지 않는다.
+     - 시작 날짜(`customfield_10015`)·기한(`duedate`): 비어 있으면 설정한다. 시작일은 오늘로 하고, 기한은 이슈의 예상 공수와 상위 에픽 일정을 기준으로 정한다.
    - 이미 값이 있는 필드는 덮어쓰지 않는다.
 
 7. **결과 보고**

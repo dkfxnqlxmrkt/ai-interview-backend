@@ -3,7 +3,7 @@ name: pr
 description: 현재 작업 브랜치를 검증·푸시하고 PR 템플릿에 맞춰 develop 대상 Pull Request를 생성한다. 사용법 /pr [AIS-번호]
 argument-hint: "[AIS-<번호>]"
 disable-model-invocation: true
-allowed-tools: Bash(git push -u origin HEAD), Bash(gh pr create:*), Bash(git rev-list:*), Bash(git merge-base:*)
+allowed-tools: Bash(.claude/skills/pr/scripts/pr-context.sh:*), Bash(git push -u origin HEAD), Bash(gh pr create:*)
 ---
 
 # Pull Request 생성
@@ -12,37 +12,30 @@ allowed-tools: Bash(git push -u origin HEAD), Bash(gh pr create:*), Bash(git rev
 
 ## 절차
 
-1. **사전 확인**
-   - 현재 브랜치가 `main` 또는 `develop`이면 중단한다.
-   - `git status`로 커밋하지 않은 변경이 있으면 먼저 커밋할지 묻는다. 커밋한다면 `/commit` 스킬의 규칙(Conventional Commits + `Refs: AIS-<번호>` footer)을 따른다.
-   - 이 브랜치의 PR 상태를 확인한다.
+1. **PR 정보 수집**
+   - 아래 스크립트로 브랜치·작업 트리·이슈 후보·develop과의 관계·기존 PR·커밋·변경 파일·리뷰어 주의 항목을 한 번에 모은다. 읽기 전용이다.
      ```bash
-     gh pr view --json number,state,url,title
+     .claude/skills/pr/scripts/pr-context.sh
      ```
-     - `OPEN`이면 URL만 알려주고 끝낸다. (새 커밋은 push만 하면 PR에 반영된다고 안내)
-     - `MERGED`/`CLOSED`이거나 PR이 없으면 계속한다. 단 `MERGED`면 이미 병합된 브랜치에 커밋을 더한 것일 수 있으니 확인받는다.
+   - `STOP:`이 출력되면(작업 브랜치가 아님, 새 커밋 없음) 이유를 알리고 중단한다.
 
-2. **develop과의 관계 확인**
-   ```bash
-   git fetch origin
-   git rev-list --count HEAD..origin/develop   # develop에만 있는 커밋 수
-   ```
-   - 0보다 크면 develop이 앞서 있다고 알리고 `git rebase origin/develop`을 할지 묻는다. 사용자가 원할 때만 rebase한다. rebase 후 push가 거부되면 force push는 하지 말고 사용자에게 넘긴다. (force push는 deny 설정됨)
+2. **사전 확인** (1단계 출력 기준)
+   - `dirty: yes`면 먼저 커밋할지 묻는다. 커밋한다면 `/commit` 스킬의 규칙(Conventional Commits + `Refs: AIS-<번호>` footer)을 따른다.
+   - 기존 PR이 `OPEN`이면 URL만 알려주고 끝낸다. (새 커밋은 push만 하면 PR에 반영된다고 안내)
+   - 기존 PR이 `MERGED`면 이미 병합된 브랜치에 커밋을 더한 것일 수 있으니 확인받는다. `CLOSED`이거나 없으면 계속한다.
+   - `behind`가 0보다 크면 develop이 앞서 있다고 알리고 `git rebase origin/develop`을 할지 묻는다. 사용자가 원할 때만 rebase한다. rebase 후 push가 거부되면 force push는 하지 말고 사용자에게 넘긴다. (force push는 deny 설정됨)
 
 3. **변경 내용 파악**
-   ```bash
-   git log --format='%h %s%n%b' origin/develop..HEAD
-   git diff --stat origin/develop...HEAD
-   ```
-   - 커밋 메시지와 diff를 읽고 작업 목적과 주요 변경 사항을 정리한다.
-   - 아래 항목은 리뷰어가 꼭 알아야 하므로 해당하면 반드시 본문에 적는다.
-     - `src/main/resources/db/migration/` 변경: 새 마이그레이션 파일명과 스키마 변경 요약
-     - API 요청·응답 형식이나 경로, 에러 코드 변경 (호환되지 않으면 `BREAKING CHANGE`로 표시)
-     - 새 환경변수·설정 키 (`application*.yml`)
+   - 커밋 메시지와 변경 파일을 읽고 작업 목적과 주요 변경 사항을 정리한다. 필요한 파일은 `git diff origin/develop...HEAD -- <path>`로 직접 본다.
+   - "리뷰어 주의 항목"에 나온 항목은 본문 "주요 변경 사항"에 반드시 적는다.
+     - DB 마이그레이션: 새 파일명과 스키마 변경 요약
+     - 설정 파일: 새 환경변수·설정 키
+     - API 계층·에러 코드: 요청·응답 형식이나 경로, 에러 코드 변경 (호환되지 않으면 `BREAKING CHANGE`로 표시)
+     - 보안 설정·빌드: 인가 경로 변경, 의존성 추가·버전 변경
 
 4. **관련 이슈 결정**
    - `$ARGUMENTS`에 `AIS-<번호>`가 있으면 사용한다.
-   - 없으면 브랜치명(`ais-<번호>`)이나 커밋 footer(`Refs: AIS-<번호>`)에서 찾는다.
+   - 없으면 1단계의 "관련 이슈 후보"(브랜치명, 커밋 footer)를 쓴다. 둘이 다르면 사용자에게 확인받는다.
    - 찾지 못하면 사용자에게 묻고, 이슈가 없다고 하면 `- 없음`으로 적는다.
 
 5. **검증**
