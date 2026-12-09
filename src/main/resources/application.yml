@@ -72,6 +72,12 @@ app:
         initial-interval: 1s
         multiplier: 2
         max-retries: 3
+  notification:
+    sse:
+      # 연결 유지 시간. 지나면 서버가 닫고 클라이언트가 재연결한다 (설계 문서 3-2의 2-3).
+      timeout: 30m
+      # 하트비트(주석 라인) 간격. 프록시 유휴 타임아웃(Nginx 기본 60s)보다 짧게 둔다.
+      heartbeat-interval: 25s
   ai-worker:
     # AI Worker(FastAPI) 내부 API 주소. k3s에서는 ClusterIP Service 주소
     base-url: ${AI_WORKER_BASE_URL}
