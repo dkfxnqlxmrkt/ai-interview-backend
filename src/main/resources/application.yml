@@ -56,6 +56,11 @@ app:
     max-questions: 5
     # 분석 중(ANALYZING)인 세션에 종료를 다시 요청했을 때, 종료 시각부터 이 시간이 지나야 분석 요청 이벤트를 재발행한다.
     reanalysis-interval: 1m
+  kafka:
+    topic:
+      # NewTopic 빈으로 선언하는 토픽 6개(원본 3 + .dlq 3)에 공통 적용. 단일 브로커이므로 복제 1
+      partitions: 3
+      replicas: 1
   ai-worker:
     # AI Worker(FastAPI) 내부 API 주소. k3s에서는 ClusterIP Service 주소
     base-url: ${AI_WORKER_BASE_URL}
