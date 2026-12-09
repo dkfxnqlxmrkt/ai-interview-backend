@@ -1,0 +1,87 @@
+package com.aiinterview.aiinterviewbackend.interview.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.time.LocalDateTime;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+/**
+ * 면접 문항(질문 1개와 그 답변). 질문을 출제할 때 행이 만들어지고 답변·분석 결과가 채워진다.
+ *
+ * <p>분석 필드(점수, 피드백, 감정·의도 등)는 AI Worker가 기록하므로 Core API는 필요한 컬럼만 매핑한다.
+ */
+@Entity
+@Table(name = "interview_qa_logs")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class InterviewQaLog {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "idx")
+    private Long id;
+
+    @Column(name = "session_idx", nullable = false, updatable = false)
+    private Long sessionId;
+
+    @Column(nullable = false, updatable = false)
+    private int step;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "question_type", nullable = false, length = 20, updatable = false)
+    private QuestionType questionType;
+
+    @Column(name = "question_text", nullable = false, updatable = false)
+    private String questionText;
+
+    @Column(name = "question_word_count", nullable = false, updatable = false)
+    private int questionWordCount;
+
+    /** 질문의 근거가 된 {@code interview_knowledge.idx}. 근거가 없으면 null */
+    @Column(name = "knowledge_idx", updatable = false)
+    private Long knowledgeId;
+
+    /** null이면 미답변, 빈 문자열이면 무응답으로 제출 */
+    @Column(name = "answer_text")
+    private String answerText;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "analysis_status", nullable = false, length = 20)
+    private AnalysisStatus analysisStatus;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private LocalDateTime createdAt;
+
+    private InterviewQaLog(Long sessionId, int step, QuestionType questionType, String questionText, Long knowledgeId) {
+        this.sessionId = sessionId;
+        this.step = step;
+        this.questionType = questionType;
+        this.questionText = questionText;
+        this.questionWordCount = countWords(questionText);
+        this.knowledgeId = knowledgeId;
+        this.analysisStatus = AnalysisStatus.PENDING;
+        this.createdAt = LocalDateTime.now();
+    }
+
+    public static InterviewQaLog question(
+            Long sessionId, int step, QuestionType questionType, String questionText, Long knowledgeId) {
+        return new InterviewQaLog(sessionId, step, questionType, questionText, knowledgeId);
+    }
+
+    public boolean isAnswered() {
+        return answerText != null;
+    }
+
+    static int countWords(String text) {
+        String trimmed = text == null ? "" : text.strip();
+        return trimmed.isEmpty() ? 0 : trimmed.split("\\s+").length;
+    }
+}
