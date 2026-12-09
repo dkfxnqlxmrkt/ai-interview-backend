@@ -16,6 +16,11 @@ app:
       redirect-uri: http://localhost:5173/oauth2/callback
   cors:
     allowed-origins: http://localhost:5173
+  kafka:
+    consumer:
+      # 재시도 횟수는 운영과 같게 두고 간격만 줄인다.
+      retry:
+        initial-interval: 100ms
   ai-worker:
     # base-url은 WireMockConfiguration이 주입한다. 시간 초과 테스트를 빠르게 하려고 응답 제한을 줄인다.
     read-timeout: 1s

@@ -22,6 +22,11 @@ spring:
         enable.idempotence: true
         # 브로커 장애 시 요청 스레드(AFTER_COMMIT 리스너)가 오래 막히지 않도록 메타데이터·버퍼 대기를 2초로 제한한다.
         max.block.ms: 2000
+    consumer:
+      # 처음 붙는 Consumer Group은 쌓여 있는 메시지부터 처리한다. 중복은 processed_events로 걸러낸다.
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
 
   security:
     oauth2:
@@ -61,6 +66,12 @@ app:
       # NewTopic 빈으로 선언하는 토픽 6개(원본 3 + .dlq 3)에 공통 적용. 단일 브로커이므로 복제 1
       partitions: 3
       replicas: 1
+    consumer:
+      # 처리 실패 시 블로킹 재시도 (설계 문서 3-3의 3장). 모두 실패하면 <원본 토픽>.dlq로 보낸다.
+      retry:
+        initial-interval: 1s
+        multiplier: 2
+        max-retries: 3
   ai-worker:
     # AI Worker(FastAPI) 내부 API 주소. k3s에서는 ClusterIP Service 주소
     base-url: ${AI_WORKER_BASE_URL}
