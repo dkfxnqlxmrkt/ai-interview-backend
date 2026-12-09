@@ -31,7 +31,12 @@ public class SseEmitterRegistry {
     /** 새 연결을 등록하고 {@code CONNECTED} 이벤트를 보낸다. */
     public SseEmitter connect(Long userId) {
         SseEmitter emitter = new SseEmitter(properties.sse().timeout().toMillis());
-        emitters.computeIfAbsent(userId, id -> ConcurrentHashMap.newKeySet()).add(emitter);
+        // 목록 조회와 추가를 한 번에 한다. 나눠 하면 그 사이 remove()가 빈 목록을 맵에서 지워, 새 연결이 맵에 없는 목록에 들어갈 수 있다.
+        emitters.compute(userId, (id, userEmitters) -> {
+            Set<SseEmitter> target = userEmitters != null ? userEmitters : ConcurrentHashMap.newKeySet();
+            target.add(emitter);
+            return target;
+        });
         emitter.onCompletion(() -> remove(userId, emitter));
         // 타임아웃 시 직접 완료해야 MVC가 AsyncRequestTimeoutException(503)으로 처리하지 않는다. 클라이언트는 재연결한다.
         emitter.onTimeout(emitter::complete);
