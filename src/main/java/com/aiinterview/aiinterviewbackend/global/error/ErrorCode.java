@@ -23,6 +23,12 @@ public enum ErrorCode {
     OAUTH2_EMAIL_NOT_VERIFIED(HttpStatus.CONFLICT, "이미 가입된 이메일이며, 소셜 계정의 이메일 인증이 확인되지 않아 연결할 수 없습니다."),
     UNSUPPORTED_OAUTH2_PROVIDER(HttpStatus.BAD_REQUEST, "지원하지 않는 소셜 로그인입니다."),
     ACCOUNT_LOCKED(HttpStatus.LOCKED, "로그인에 여러 번 실패하여 계정이 잠겼습니다. 잠시 후 다시 시도하거나 관리자에게 문의해 주세요."),
+    SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "면접 세션을 찾을 수 없습니다."),
+    INVALID_SESSION_STATUS(HttpStatus.CONFLICT, "현재 세션 상태에서 처리할 수 없는 요청입니다."),
+    PREVIOUS_ANSWER_REQUIRED(HttpStatus.CONFLICT, "이전 질문에 답변한 뒤 다음 질문을 요청할 수 있습니다."),
+    QUESTION_LIMIT_REACHED(HttpStatus.CONFLICT, "최대 문항 수에 도달했습니다."),
+    AI_WORKER_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "AI 서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요."),
+    AI_WORKER_TIMEOUT(HttpStatus.GATEWAY_TIMEOUT, "AI 서버 응답이 지연되고 있습니다. 잠시 후 다시 시도해 주세요."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류가 발생했습니다.");
 
     private final HttpStatus status;

@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 
 /**
- * DB(Testcontainers)와 MockMvc를 사용하는 통합 테스트용 메타 애노테이션.
+ * DB(Testcontainers), AI Worker 대역(WireMock), MockMvc를 사용하는 통합 테스트용 메타 애노테이션.
  *
  * <p>설정이 같은 테스트 클래스끼리 Spring 컨텍스트와 컨테이너를 재사용한다.
  */
@@ -20,5 +20,5 @@ import org.springframework.test.context.ActiveProfiles;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, WireMockConfiguration.class})
 public @interface IntegrationTest {}
