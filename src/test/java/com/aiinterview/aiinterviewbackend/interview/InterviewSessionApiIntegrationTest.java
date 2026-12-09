@@ -19,7 +19,15 @@ import com.aiinterview.aiinterviewbackend.support.TestUsers.TestUser;
 import com.aiinterview.aiinterviewbackend.support.WireMockConfiguration;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.WireMock;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -265,6 +273,38 @@ class InterviewSessionApiIntegrationTest {
                 .andExpect(status().isGatewayTimeout())
                 .andExpect(jsonPath("$.code").value("AI_WORKER_TIMEOUT"));
         assertThat(qaLogCount(sessionId)).isEqualTo(1);
+    }
+
+    @Test
+    void 같은_세션에_다음_질문을_동시에_요청하면_하나만_저장하고_나머지는_409() throws Exception {
+        long sessionId = startSession();
+        answer(sessionId, 1, "답변");
+        // AI 응답을 늦춰 두 요청이 모두 검증을 통과한 뒤 저장 단계에서 겹치게 한다.
+        aiWorker.stubFor(WireMock.post(NEXT_QUESTION)
+                .willReturn(okJson("{\"questionType\": \"MAIN\", \"questionText\": \"다음 질문입니다.\"}")
+                        .withFixedDelay(500)));
+
+        CountDownLatch start = new CountDownLatch(1);
+        Callable<Integer> request = () -> {
+            start.await();
+            return nextQuestion(sessionId).andReturn().getResponse().getStatus();
+        };
+        List<Integer> statuses;
+        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+            List<Future<Integer>> futures = List.of(executor.submit(request), executor.submit(request));
+            start.countDown();
+            statuses = new ArrayList<>();
+            for (Future<Integer> future : futures) {
+                statuses.add(future.get(10, TimeUnit.SECONDS));
+            }
+        }
+
+        assertThat(statuses).containsExactlyInAnyOrder(200, 409);
+        aiWorker.verify(2, postRequestedFor(urlEqualTo(NEXT_QUESTION)));
+        assertThat(qaLogCount(sessionId)).isEqualTo(2);
+        Integer step2Count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM interview_qa_logs WHERE session_idx = ? AND step = 2", Integer.class, sessionId);
+        assertThat(step2Count).isEqualTo(1);
     }
 
     // ---------- helpers ----------
