@@ -1,9 +1,14 @@
 package com.aiinterview.aiinterviewbackend.interview.api;
 
+import com.aiinterview.aiinterviewbackend.global.api.PageResponse;
+import com.aiinterview.aiinterviewbackend.interview.application.InterviewQueryService;
 import com.aiinterview.aiinterviewbackend.interview.application.InterviewService;
 import com.aiinterview.aiinterviewbackend.interview.application.QuestionResponse;
+import com.aiinterview.aiinterviewbackend.interview.application.ReportResponse;
 import com.aiinterview.aiinterviewbackend.interview.application.SessionCreatedResponse;
+import com.aiinterview.aiinterviewbackend.interview.application.SessionDetailResponse;
 import com.aiinterview.aiinterviewbackend.interview.application.SessionFinishedResponse;
+import com.aiinterview.aiinterviewbackend.interview.application.SessionSummaryResponse;
 import com.aiinterview.aiinterviewbackend.interview.domain.Experience;
 import com.aiinterview.aiinterviewbackend.interview.domain.Occupation;
 import jakarta.validation.Valid;
@@ -16,19 +21,24 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 면접 세션 생성·질문 출제·답변 제출·종료 API (설계 문서 3-2의 2장). */
+/** 면접 세션 생성·진행·종료와 이력·리포트 조회 API (설계 문서 3-2의 2장). */
 @RestController
 @RequestMapping("/api/v1/interviews/sessions")
 @RequiredArgsConstructor
 public class InterviewController {
 
+    private static final int MAX_PAGE_SIZE = 100;
+
     private final InterviewService interviewService;
+    private final InterviewQueryService queryService;
 
     /** 세션을 만들고 첫 질문을 반환한다. */
     @PostMapping
@@ -62,6 +72,27 @@ public class InterviewController {
     public ResponseEntity<SessionFinishedResponse> finish(
             @AuthenticationPrincipal Jwt jwt, @PathVariable Long sessionId) {
         return ResponseEntity.accepted().body(interviewService.finish(userId(jwt), sessionId));
+    }
+
+    /** 내 면접 이력. 생성일 내림차순. */
+    @GetMapping
+    public PageResponse<SessionSummaryResponse> getSessions(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(MAX_PAGE_SIZE) int size) {
+        return queryService.getSessions(userId(jwt), page, size);
+    }
+
+    /** 세션 상태와 문항 상세. {@code COMPLETED} 전에는 문항별 점수·피드백이 null이다. */
+    @GetMapping("/{sessionId}")
+    public SessionDetailResponse getSession(@AuthenticationPrincipal Jwt jwt, @PathVariable Long sessionId) {
+        return queryService.getSession(userId(jwt), sessionId);
+    }
+
+    /** 종합 코칭 리포트. 아직 생성되지 않았으면 409 REPORT_NOT_READY. */
+    @GetMapping("/{sessionId}/report")
+    public ReportResponse getReport(@AuthenticationPrincipal Jwt jwt, @PathVariable Long sessionId) {
+        return queryService.getReport(userId(jwt), sessionId);
     }
 
     private Long userId(Jwt jwt) {

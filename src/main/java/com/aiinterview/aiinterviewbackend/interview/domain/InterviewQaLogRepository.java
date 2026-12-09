@@ -28,6 +28,19 @@ public interface InterviewQaLogRepository extends JpaRepository<InterviewQaLog, 
             """)
     int submitAnswer(Long id, String answerText, int answerWordCount, int answerTimeSec);
 
+    /**
+     * 세션 문항이 근거로 삼은 모범 답안 요약. 근거({@code knowledge_idx})가 없거나 지식 데이터가 재적재돼 사라진 문항은 결과에 없다.
+     *
+     * <p>{@code interview_knowledge}는 벡터 컬럼이 있어 엔티티로 매핑하지 않고 네이티브 쿼리로 읽는다.
+     */
+    @Query(value = """
+                    SELECT q.idx AS qaLogId, k.answer_summary AS answerSummary
+                      FROM interview_qa_logs q
+                      JOIN interview_knowledge k ON k.idx = q.knowledge_idx
+                     WHERE q.session_idx = :sessionId
+                    """, nativeQuery = true)
+    List<IdealAnswerSummary> findIdealAnswerSummaries(Long sessionId);
+
     /** 답변한 문항 수. 종료 후에는 분석 대상({@code SKIPPED} 제외) 문항 수와 같다. */
     int countBySessionIdAndAnswerTextIsNotNull(Long sessionId);
 
