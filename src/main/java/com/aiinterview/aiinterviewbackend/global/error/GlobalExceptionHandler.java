@@ -11,6 +11,8 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @Slf4j
@@ -32,6 +34,25 @@ public class GlobalExceptionHandler {
                 .toList();
         return toResponse(ErrorResponse.of(
                 ErrorCode.INVALID_INPUT, ErrorCode.INVALID_INPUT.getMessage(), request.getRequestURI(), fieldErrors));
+    }
+
+    /** 쿼리 파라미터·경로 변수 등 메서드 파라미터의 제약 조건(@Min, @Max 등) 위반 */
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ErrorResponse> handleMethodValidation(
+            HandlerMethodValidationException e, HttpServletRequest request) {
+        List<ErrorResponse.FieldError> fieldErrors = e.getParameterValidationResults().stream()
+                .flatMap(result -> result.getResolvableErrors().stream()
+                        .map(error -> new ErrorResponse.FieldError(
+                                result.getMethodParameter().getParameterName(), error.getDefaultMessage())))
+                .toList();
+        return toResponse(ErrorResponse.of(
+                ErrorCode.INVALID_INPUT, ErrorCode.INVALID_INPUT.getMessage(), request.getRequestURI(), fieldErrors));
+    }
+
+    /** 쿼리 파라미터·경로 변수 타입 변환 실패 (예: {@code ?page=abc}) */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleTypeMismatch(HttpServletRequest request) {
+        return toResponse(ErrorResponse.of(ErrorCode.INVALID_INPUT, request.getRequestURI()));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
