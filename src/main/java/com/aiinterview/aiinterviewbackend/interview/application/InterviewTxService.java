@@ -5,6 +5,7 @@ import com.aiinterview.aiinterviewbackend.aiworker.AiWorkerApi.NextQuestionReque
 import com.aiinterview.aiinterviewbackend.aiworker.AiWorkerApi.QaHistoryItem;
 import com.aiinterview.aiinterviewbackend.global.error.BusinessException;
 import com.aiinterview.aiinterviewbackend.global.error.ErrorCode;
+import com.aiinterview.aiinterviewbackend.interview.domain.AnswerSubmittedEvent;
 import com.aiinterview.aiinterviewbackend.interview.domain.Experience;
 import com.aiinterview.aiinterviewbackend.interview.domain.InterviewQaLog;
 import com.aiinterview.aiinterviewbackend.interview.domain.InterviewQaLogRepository;
@@ -13,6 +14,7 @@ import com.aiinterview.aiinterviewbackend.interview.domain.InterviewSessionRepos
 import com.aiinterview.aiinterviewbackend.interview.domain.Occupation;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>다음 질문은 읽기 트랜잭션에서 검증한 뒤 AI Worker를 호출하고, 저장 트랜잭션에서 세션 행을 잠근 채 다시 검증한다.
  * 같은 세션에 요청이 동시에 와도 문항은 하나만 추가된다.
+ *
+ * <p>도메인 이벤트는 이 클래스의 트랜잭션 안에서 발행한다. 트랜잭션 밖에서 발행하면 AFTER_COMMIT 리스너가 실행되지 않는다 (설계 문서 3-3의 3장).
  */
 @Service
 @RequiredArgsConstructor
@@ -28,6 +32,7 @@ public class InterviewTxService {
 
     private final InterviewSessionRepository sessionRepository;
     private final InterviewQaLogRepository qaLogRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public SessionCreatedResponse createSession(
@@ -69,6 +74,38 @@ public class InterviewTxService {
         InterviewQaLog saved = qaLogRepository.save(InterviewQaLog.question(
                 sessionId, nextStep, question.questionType(), question.questionText(), question.knowledgeId()));
         return QuestionResponse.from(saved);
+    }
+
+    /**
+     * 답변을 저장하고 {@link AnswerSubmittedEvent}를 발행한다.
+     *
+     * <p>세션 행을 잠가 같은 세션의 종료·다음 질문 요청과 순서를 맞춘다. 검사 순서: 세션 소유 → 진행 중 → 문항 소속 → 미답변.
+     */
+    @Transactional
+    public void submitAnswer(Long userId, Long sessionId, Long qaLogId, String answerText, int answerTimeSec) {
+        InterviewSession session = sessionRepository
+                .findByIdAndUserIdForUpdate(sessionId, userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
+        if (!session.isInProgress()) {
+            throw new BusinessException(ErrorCode.INVALID_SESSION_STATUS);
+        }
+        InterviewQaLog qaLog = qaLogRepository
+                .findByIdAndSessionId(qaLogId, sessionId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.QA_LOG_NOT_FOUND));
+        int updated =
+                qaLogRepository.submitAnswer(qaLogId, answerText, InterviewQaLog.countWords(answerText), answerTimeSec);
+        if (updated == 0) {
+            throw new BusinessException(ErrorCode.ANSWER_ALREADY_SUBMITTED);
+        }
+        eventPublisher.publishEvent(new AnswerSubmittedEvent(
+                sessionId,
+                userId,
+                qaLogId,
+                qaLog.getStep(),
+                session.getOccupation(),
+                session.getExperience(),
+                qaLog.getQuestionText(),
+                answerText));
     }
 
     /** @return 다음 문항 번호 */

@@ -6,7 +6,10 @@ import com.aiinterview.aiinterviewbackend.interview.application.SessionCreatedRe
 import com.aiinterview.aiinterviewbackend.interview.domain.Experience;
 import com.aiinterview.aiinterviewbackend.interview.domain.Occupation;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.net.URI;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -18,7 +21,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 면접 세션 생성·질문 출제 API (설계 문서 3-2의 2장). */
+/** 면접 세션 생성·질문 출제·답변 제출 API (설계 문서 3-2의 2장). */
 @RestController
 @RequestMapping("/api/v1/interviews/sessions")
 @RequiredArgsConstructor
@@ -42,6 +45,17 @@ public class InterviewController {
         return interviewService.nextQuestion(userId(jwt), sessionId);
     }
 
+    /** 답변을 저장하고 비동기 채점을 요청한다. 채점 결과를 기다리지 않으므로 본문 없이 202를 반환한다. */
+    @PostMapping("/{sessionId}/answers")
+    public ResponseEntity<Void> submitAnswer(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long sessionId,
+            @Valid @RequestBody SubmitAnswerRequest request) {
+        interviewService.submitAnswer(
+                userId(jwt), sessionId, request.qaLogId(), request.answerText(), request.answerTimeSec());
+        return ResponseEntity.accepted().build();
+    }
+
     private Long userId(Jwt jwt) {
         return Long.valueOf(jwt.getSubject());
     }
@@ -49,4 +63,13 @@ public class InterviewController {
     /** {@code occupation}에 허용되지 않은 값이 오면 역직렬화 단계에서 400 INVALID_INPUT */
     public record CreateSessionRequest(
             @NotNull Occupation occupation, @NotNull Experience experience) {}
+
+    /**
+     * @param answerText 빈 문자열은 무응답으로 허용한다.
+     * @param answerTimeSec 답변에 걸린 시간(초)
+     */
+    public record SubmitAnswerRequest(
+            @NotNull Long qaLogId,
+            @NotNull @Size(max = 5000) String answerText,
+            @NotNull @Min(0) @Max(120) Integer answerTimeSec) {}
 }

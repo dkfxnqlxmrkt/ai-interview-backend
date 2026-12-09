@@ -96,7 +96,8 @@ public class InterviewQaLog {
         return answerText != null;
     }
 
-    static int countWords(String text) {
+    /** 공백 기준 단어 수. 공백만 있거나 null이면 0 */
+    public static int countWords(String text) {
         String trimmed = text == null ? "" : text.strip();
         return trimmed.isEmpty() ? 0 : trimmed.split("\\s+").length;
     }

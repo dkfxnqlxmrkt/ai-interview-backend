@@ -35,4 +35,9 @@ public class InterviewService {
         GeneratedQuestion question = aiWorkerClient.nextQuestion(request);
         return txService.appendQuestion(userId, sessionId, request.nextStep(), question, maxQuestions);
     }
+
+    /** 답변을 저장한다. 채점은 비동기(Kafka {@code answer.submitted})로 하므로 AI Worker를 호출하지 않는다. */
+    public void submitAnswer(Long userId, Long sessionId, Long qaLogId, String answerText, int answerTimeSec) {
+        txService.submitAnswer(userId, sessionId, qaLogId, answerText, answerTimeSec);
+    }
 }

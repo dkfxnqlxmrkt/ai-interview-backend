@@ -330,7 +330,7 @@ class InterviewSessionApiIntegrationTest {
         return jsonMapper.readTree(body).get("sessionId").asLong();
     }
 
-    /** 답변 제출 API는 AIS-38 범위이므로 DB에 직접 기록한다. */
+    /** 다음 질문 검증만 보기 위해 답변 제출 API를 거치지 않고 DB에 직접 기록한다. */
     private void answer(long sessionId, int step, String answerText) {
         jdbcTemplate.update(
                 "UPDATE interview_qa_logs SET answer_text = ? WHERE session_idx = ? AND step = ?",
