@@ -22,6 +22,25 @@ spring:
         enable.idempotence: true
         # 브로커 장애 시 요청 스레드(AFTER_COMMIT 리스너)가 오래 막히지 않도록 메타데이터·버퍼 대기를 2초로 제한한다.
         max.block.ms: 2000
+    consumer:
+      # 처음 붙는 Consumer Group은 쌓여 있는 메시지부터 처리한다. 중복은 processed_events로 걸러낸다.
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
+  # 리포트 완료 이메일용 SMTP (app.notification.email.enabled=true일 때만 사용)
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      # SMTP 서버가 응답하지 않을 때 발송 스레드가 오래 묶이지 않도록 제한한다 (ms).
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
 
   security:
     oauth2:
@@ -56,11 +75,34 @@ app:
     max-questions: 5
     # 분석 중(ANALYZING)인 세션에 종료를 다시 요청했을 때, 종료 시각부터 이 시간이 지나야 분석 요청 이벤트를 재발행한다.
     reanalysis-interval: 1m
+    # ANALYZING 상태로 finished_at부터 이 시간이 지나면 FAILED로 바꾸고 SSE REPORT_FAILED를 보낸다 (설계 문서 3-3의 4-4).
+    analysis-timeout: 10m
+    analysis-timeout-check-interval: 1m
   kafka:
     topic:
       # NewTopic 빈으로 선언하는 토픽 6개(원본 3 + .dlq 3)에 공통 적용. 단일 브로커이므로 복제 1
       partitions: 3
       replicas: 1
+    consumer:
+      # 처리 실패 시 블로킹 재시도 (설계 문서 3-3의 3장). 모두 실패하면 <원본 토픽>.dlq로 보낸다.
+      retry:
+        initial-interval: 1s
+        multiplier: 2
+        max-retries: 3
+  notification:
+    # report.generated Consumer Group (설계 문서 3-3의 1장). processed_events.consumer_group에도 기록된다.
+    consumer-group: notification-sender
+    sse:
+      # 연결 유지 시간. 지나면 서버가 닫고 클라이언트가 재연결한다 (설계 문서 3-2의 2-3).
+      timeout: 30m
+      # 하트비트(주석 라인) 간격. 프록시 유휴 타임아웃(Nginx 기본 60s)보다 짧게 둔다.
+      heartbeat-interval: 25s
+    email:
+      # COMPLETED 리포트를 이메일로도 알린다. 운영에서는 APP_NOTIFICATION_EMAIL_ENABLED=true와 MAIL_* 환경변수(SMTP)로 켠다.
+      enabled: false
+      from: ${MAIL_FROM:}
+      # 발송 실패 시 3회 재시도. 간격은 1s → 2s → 4s
+      retry-delay: 1s
   ai-worker:
     # AI Worker(FastAPI) 내부 API 주소. k3s에서는 ClusterIP Service 주소
     base-url: ${AI_WORKER_BASE_URL}
@@ -74,6 +116,11 @@ logging:
       console: com.aiinterview.aiinterviewbackend.global.logging.JsonLogFormatter
 
 management:
+  health:
+    mail:
+      # 이메일은 부가 알림이므로 SMTP 상태로 서비스 헬스(readiness)를 DOWN으로 만들지 않는다.
+      # 켜 두면 이메일을 쓰지 않는 환경(MAIL_HOST 없음)에서도 SMTP 연결을 시도해 항상 DOWN이 된다.
+      enabled: false
   endpoints:
     web:
       exposure:

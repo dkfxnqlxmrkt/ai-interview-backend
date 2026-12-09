@@ -11,6 +11,7 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -79,6 +80,15 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ErrorResponse> handleAuthentication(HttpServletRequest request) {
         return toResponse(ErrorResponse.of(ErrorCode.UNAUTHORIZED, request.getRequestURI()));
+    }
+
+    /**
+     * 클라이언트가 이미 연결을 끊은 응답(SSE 탭 닫기 등)에 쓰려다 난 오류. 응답을 쓸 수 없으므로 아무것도 하지 않는다. 이미 시작한
+     * {@code text/event-stream} 응답에 JSON 에러를 쓰려 하지 않도록 {@link #handleUnexpected}보다 먼저 잡는다.
+     */
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    public void handleAsyncRequestNotUsable(AsyncRequestNotUsableException e) {
+        log.debug("Client disconnected: {}", e.getMessage());
     }
 
     @ExceptionHandler(Exception.class)

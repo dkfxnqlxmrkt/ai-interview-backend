@@ -5,26 +5,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.aiinterview.aiinterviewbackend.global.kafka.KafkaTopics;
 import com.aiinterview.aiinterviewbackend.interview.application.InterviewTxService;
 import com.aiinterview.aiinterviewbackend.support.IntegrationTest;
+import com.aiinterview.aiinterviewbackend.support.KafkaTestRecords;
 import com.aiinterview.aiinterviewbackend.support.TestUsers;
 import com.aiinterview.aiinterviewbackend.support.TestUsers.TestUser;
 import com.aiinterview.aiinterviewbackend.support.WireMockConfiguration;
 import com.github.tomakehurst.wiremock.client.WireMock;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
-import org.apache.kafka.clients.consumer.KafkaConsumer;
-import org.apache.kafka.common.TopicPartition;
-import org.apache.kafka.common.header.Header;
-import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,9 +40,6 @@ import tools.jackson.databind.json.JsonMapper;
 class InterviewKafkaPublishIntegrationTest {
 
     private static final String SESSIONS = "/api/v1/interviews/sessions";
-    private static final Duration RECEIVE_TIMEOUT = Duration.ofSeconds(10);
-    /** 기대한 건수를 받은 뒤 더 오는 메시지가 없는지 확인하는 시간 */
-    private static final Duration SETTLE_TIME = Duration.ofSeconds(1);
 
     @Autowired
     MockMvc mockMvc;
@@ -100,7 +91,8 @@ class InterviewKafkaPublishIntegrationTest {
     void 답변을_제출하면_answer_submitted를_설계_문서_형식으로_발행한다() throws Exception {
         submitAnswer("메시지 큐 병목을 해결했습니다.");
 
-        ConsumerRecord<String, String> record = receive("answer.submitted", 1).getFirst();
+        ConsumerRecord<String, String> record =
+                receive(KafkaTopics.ANSWER_SUBMITTED, 1).getFirst();
 
         JsonNode body = jsonMapper.readTree(record.value());
         assertEnvelope(record, body, "ANSWER_SUBMITTED");
@@ -134,7 +126,7 @@ class InterviewKafkaPublishIntegrationTest {
         // 롤백한 답변은 저장되지 않았으므로 같은 문항에 다시 제출할 수 있다. 이 커밋 건만 발행돼야 한다.
         txService.submitAnswer(user.id(), sessionId, qaLogId, "커밋된 답변", 30);
 
-        List<ConsumerRecord<String, String>> records = receive("answer.submitted", 1);
+        List<ConsumerRecord<String, String>> records = receive(KafkaTopics.ANSWER_SUBMITTED, 1);
 
         assertThat(records)
                 .singleElement()
@@ -155,7 +147,7 @@ class InterviewKafkaPublishIntegrationTest {
         finish();
 
         ConsumerRecord<String, String> record =
-                receive("interview.completed", 1).getFirst();
+                receive(KafkaTopics.INTERVIEW_COMPLETED, 1).getFirst();
         JsonNode body = jsonMapper.readTree(record.value());
         assertEnvelope(record, body, "INTERVIEW_COMPLETED");
         JsonNode payload = body.get("payload");
@@ -176,7 +168,7 @@ class InterviewKafkaPublishIntegrationTest {
             tx.setRollbackOnly();
         });
 
-        assertThat(receive("interview.completed", 0)).isEmpty();
+        assertThat(receive(KafkaTopics.INTERVIEW_COMPLETED, 0)).isEmpty();
     }
 
     @Test
@@ -187,7 +179,7 @@ class InterviewKafkaPublishIntegrationTest {
 
         finish();
 
-        List<ConsumerRecord<String, String>> records = receive("interview.completed", 2);
+        List<ConsumerRecord<String, String>> records = receive(KafkaTopics.INTERVIEW_COMPLETED, 2);
         assertThat(records).hasSize(2);
         List<String> eventIds = records.stream()
                 .map(record ->
@@ -211,15 +203,10 @@ class InterviewKafkaPublishIntegrationTest {
         assertThat(occurredAt).endsWith("+09:00");
         assertThat(OffsetDateTime.parse(occurredAt)).isNotNull();
 
-        assertThat(header(record, "X-Trace-Id")).isEqualTo(traceId);
-        assertThat(header(record, "X-Event-Id")).isEqualTo(eventId);
-        assertThat(header(record, "X-Retry-Count")).isEqualTo("0");
+        assertThat(KafkaTestRecords.header(record, "X-Trace-Id")).isEqualTo(traceId);
+        assertThat(KafkaTestRecords.header(record, "X-Event-Id")).isEqualTo(eventId);
+        assertThat(KafkaTestRecords.header(record, "X-Retry-Count")).isEqualTo("0");
         assertThat(record.headers().lastHeader("__TypeId__")).isNull();
-    }
-
-    private static String header(ConsumerRecord<String, String> record, String name) {
-        Header header = record.headers().lastHeader(name);
-        return header == null ? null : new String(header.value(), StandardCharsets.UTF_8);
     }
 
     private void submitAnswer(String answerText) throws Exception {
@@ -239,41 +226,7 @@ class InterviewKafkaPublishIntegrationTest {
                 .andExpect(status().isAccepted());
     }
 
-    /**
-     * 토픽을 처음부터 읽어 이 세션의 메시지를 모은다. {@code expected}건을 받거나 시간이 다 되면 멈추고, 그 뒤 잠깐 더 읽어 초과 발행이 없는지도
-     * 확인할 수 있게 한다.
-     */
     private List<ConsumerRecord<String, String>> receive(String topic, int expected) {
-        Map<String, Object> config = new HashMap<>(kafkaAdmin.getConfigurationProperties());
-        config.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
-        config.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
-        config.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
-        String key = String.valueOf(sessionId);
-        List<ConsumerRecord<String, String>> found = new ArrayList<>();
-        try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(config)) {
-            List<TopicPartition> partitions = consumer.partitionsFor(topic).stream()
-                    .map(info -> new TopicPartition(topic, info.partition()))
-                    .toList();
-            consumer.assign(partitions);
-            consumer.seekToBeginning(partitions);
-            long receiveDeadline = System.nanoTime() + RECEIVE_TIMEOUT.toNanos();
-            while (found.size() < expected && System.nanoTime() < receiveDeadline) {
-                pollInto(consumer, key, found);
-            }
-            long settleDeadline = System.nanoTime() + SETTLE_TIME.toNanos();
-            while (System.nanoTime() < settleDeadline) {
-                pollInto(consumer, key, found);
-            }
-        }
-        return found;
-    }
-
-    private static void pollInto(
-            KafkaConsumer<String, String> consumer, String key, List<ConsumerRecord<String, String>> found) {
-        for (ConsumerRecord<String, String> record : consumer.poll(Duration.ofMillis(200))) {
-            if (key.equals(record.key())) {
-                found.add(record);
-            }
-        }
+        return KafkaTestRecords.receive(kafkaAdmin, topic, String.valueOf(sessionId), expected);
     }
 }
