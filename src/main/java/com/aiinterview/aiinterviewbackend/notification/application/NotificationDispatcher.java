@@ -1,6 +1,8 @@
 package com.aiinterview.aiinterviewbackend.notification.application;
 
+import com.aiinterview.aiinterviewbackend.interview.domain.AnalysisTimedOutEvent;
 import java.math.BigDecimal;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
@@ -44,6 +46,15 @@ public class NotificationDispatcher {
                         notification.eventId(),
                         new ReportFailedData(notification.sessionId()));
         }
+    }
+
+    /**
+     * 분석 타임아웃으로 {@code FAILED}가 된 세션을 알린다 (설계 문서 3-3의 4-4). Kafka 이벤트가 아니므로 SSE {@code id}는 새로 만든다.
+     */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onAnalysisTimedOut(AnalysisTimedOutEvent event) {
+        registry.send(
+                event.userId(), REPORT_FAILED, UUID.randomUUID().toString(), new ReportFailedData(event.sessionId()));
     }
 
     /** SSE {@code REPORT_READY} 데이터 */
