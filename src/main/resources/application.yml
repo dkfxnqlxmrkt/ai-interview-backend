@@ -99,7 +99,8 @@ app:
       heartbeat-interval: 25s
     email:
       # COMPLETED 리포트를 이메일로도 알린다. 운영에서는 APP_NOTIFICATION_EMAIL_ENABLED=true와 MAIL_* 환경변수(SMTP)로 켠다.
-      enabled: false
+      # .env(properties)로 읽을 때는 relaxed binding이 되지 않으므로 키를 플레이스홀더로 받는다.
+      enabled: ${APP_NOTIFICATION_EMAIL_ENABLED:false}
       from: ${MAIL_FROM:}
       # 발송 실패 시 3회 재시도. 간격은 1s → 2s → 4s
       retry-delay: 1s
