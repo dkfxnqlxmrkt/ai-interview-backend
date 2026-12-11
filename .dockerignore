@@ -1,0 +1,11 @@
+# 빌드에 필요한 것만 컨텍스트에 남긴다(허용 목록). .env·build/·.gradle/·.git 등은 들어가지 않는다.
+*
+!gradlew
+!settings.gradle
+!build.gradle
+!gradle/
+!src/main/
+# 허용한 폴더 안에 있어도 비밀값 파일은 뺀다.
+**/.env
+**/.env.*
+**/application-secret*.yml
