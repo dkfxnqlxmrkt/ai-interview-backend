@@ -1,0 +1,10 @@
+{
+  "reviewFlags": [
+    { "title": "DB 마이그레이션", "pattern": "^src/main/resources/db/migration/" },
+    { "title": "설정 파일 (새 환경변수·설정 키 확인)", "pattern": "^src/main/resources/application.*\\.ya?ml$" },
+    { "title": "API 계층 (요청·응답·경로 변경 확인)", "pattern": "/api/[^/]+\\.java$" },
+    { "title": "에러 코드", "pattern": "global/error/" },
+    { "title": "보안 설정", "pattern": "global/security/" },
+    { "title": "빌드·의존성", "pattern": "^(build\\.gradle(\\.kts)?|settings\\.gradle(\\.kts)?|gradle/)" }
+  ]
+}

@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-AI 면접 시스템의 Spring Boot 백엔드 레포지토리. (멀티레포 구성: AI Worker(FastAPI), React 프론트엔드는 별도 레포)
+AI 면접 시스템의 Spring Boot 백엔드 레포지토리. 멀티레포 구성·의존 관계는 워크스페이스 `CLAUDE.md` 참고.
 
 ## 기술 스택
 
@@ -11,13 +11,16 @@ AI 면접 시스템의 Spring Boot 백엔드 레포지토리. (멀티레포 구�
 - Kafka(Spring Kafka): 도메인 이벤트를 커밋 후(AFTER_COMMIT) 발행, `report.generated` 소비(재시도·DLQ)
 - SSE(`SseEmitter`) 리포트 알림, 이메일 알림(Spring Mail, 기본 꺼짐)
 
-## 주요 명령어
+## 검증 명령
+
+커밋·PR 전에 돌린다.
 
 ```bash
-./gradlew build          # 빌드 + 테스트
+./gradlew build          # 빌드 + spotlessCheck(포맷 검사) + 테스트. PR 전 필수
+./gradlew spotlessCheck  # 포맷 검사만 (Java 변경이 없을 때 등)
+./gradlew spotlessApply  # 포맷 고치기
 ./gradlew test           # 테스트
 ./gradlew test --tests '*ClassName*'   # 단일 테스트
-./gradlew bootRun --args='--spring.profiles.active=local'   # 로컬 실행 (아래 환경변수 필요)
 ```
 
 - 테스트: Docker만 실행 중이면 된다. Testcontainers가 `pgvector/pgvector:pg17`·`apache/kafka:3.8.0` 컨테이너를 띄우고 Flyway 마이그레이션까지 적용한다.
@@ -26,7 +29,14 @@ AI 면접 시스템의 Spring Boot 백엔드 레포지토리. (멀티레포 구�
   - 테스트에서는 주기 작업(`app.scheduling.enabled=false`)을 끈다. 하트비트·분석 타임아웃 로직은 서비스를 직접 호출해 테스트하고, 등록 여부는 `ApplicationContextRunner` 테스트로 확인한다.
   - Kafka 토픽은 테스트끼리 공유하므로 메시지 키(테스트가 만든 sessionId·userId)로 걸러서 본다. (`support/KafkaTestRecords`)
   - `@MockitoBean`·`@TestPropertySource`로 컨텍스트를 따로 띄우는 테스트는 `app.notification.consumer-group`을 다르게 준다. 같은 Consumer Group이면 컨텍스트끼리 파티션을 나눠 가져 다른 테스트가 메시지를 받지 못한다.
-- 로컬 실행: `local` 프로필 + `localhost:5432` PostgreSQL, `localhost:9092` Kafka(`ai-interview-infra`의 docker compose) 필요. 접속 정보는 `application-local.yml`에만 있다.
+
+## 로컬 실행
+
+```bash
+./gradlew bootRun --args='--spring.profiles.active=local'
+```
+
+- `local` 프로필 + `localhost:5432` PostgreSQL, `localhost:9092` Kafka(`ai-interview-infra`의 docker compose) 필요. 접속 정보는 `application-local.yml`에만 있다.
   - 필수 환경변수: `DB_PASSWORD`, `JWT_SECRET`(32바이트 이상), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
   - `local` 외 프로필은 `OAUTH2_REDIRECT_URI`, `CORS_ALLOWED_ORIGINS`, `AI_WORKER_BASE_URL`, `KAFKA_BOOTSTRAP_SERVERS`도 필요하고, 로그가 JSON(설계 문서 4-2 형식)으로 출력된다.
   - 이메일 알림(선택): `APP_NOTIFICATION_EMAIL_ENABLED=true`와 `MAIL_HOST`, `MAIL_PORT`(기본 587), `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`
@@ -70,12 +80,22 @@ Git 규칙은 아래 문서를 따른다. (규칙 원본은 Confluence, 레포 �
 Claude Code 작업 시 추가 사항:
 
 - 커밋은 `git commit -m`/`-F`로 작성하므로 `.gitmessage.txt` 템플릿이 적용되지 않는다. 위 Commit Convention의 body/footer 형식을 직접 따른다.
-- `commit-msg` 훅에서 커밋이 거부되면 메시지를 고쳐 다시 커밋한다. `--no-verify`로 우회하지 않는다.
-- `gh pr create`는 PR 템플릿을 자동 적용하지 않으므로 템플릿 항목을 직접 채운다. → `/pr` 스킬 사용
-- 작업 사이클 스킬: `/start AIS-n`(이슈 시작·브랜치 생성) → `/commit`(커밋) → `/pr`(PR 생성) → `/finish`(병합 후 정리·Jira 완료)
+- 작업 사이클: `/aic:start AIS-n` → 구현 → `/aic:commit` → `/aic:pr` → `/aic:finish` (공통 플러그인 `aic`)
 - Java 파일을 수정하면 PostToolUse 훅이 해당 파일을 Spotless로 자동 포맷한다. 따로 포맷하지 않아도 되며, 훅이 포맷 실패를 보고하면 대부분 문법 오류이므로 해당 위치를 고친다.
 - 훅이 파일을 다시 쓰므로, 같은 파일을 이어서 수정할 때는 최신 내용을 다시 읽고 수정한다.
 
-## 이슈 관리
+## 커밋 규칙
 
-- Jira 프로젝트 / Confluence 스페이스: **AIS (AI 면접 시스템)** 만 참고한다.
+- 스테이징 제외: `.env*`(`.env.example` 제외), `application-secret*.yml`, `build/`, `.gradle/`
+- 같은 커밋에 둘 것: Flyway 마이그레이션(`V{n}__*.sql`)과 그것을 쓰는 엔티티 변경. `ddl-auto: validate`라 따로 두면 중간 커밋에서 애플리케이션·테스트가 뜨지 않는다.
+- scope: 기능 패키지명(`auth`, `admin`, `user`, `interview`, `notification`) 또는 영역(`db`, `kafka`, `claude`, `config`)
+
+## PR 확인 사항
+
+- 리뷰어 주의 항목(`.claude/aic.json`의 `reviewFlags`)에 걸리면 본문 "주요 변경 사항"에 적는다.
+  - DB 마이그레이션: 새 파일명과 스키마 변경 요약
+  - 설정 파일: 새 설정 키·환경변수와 기본값, 로컬·운영에 필요한 값
+  - API 계층·에러 코드: 요청·응답·경로·에러 코드 변경과 프론트엔드·Worker 호환성 (호환되지 않으면 `BREAKING CHANGE`)
+  - 보안 설정·빌드 의존성: 바뀐 인증·인가·CORS 규칙, 추가·변경한 의존성
+- Docker가 실행 중이 아니어서 테스트를 못 돌렸으면 그 사실을 그대로 적는다. 결과를 추측해 적지 않는다.
+- 테스트 항목 형식: "`./gradlew build` 통과 (테스트 n개)". 일부만 돌렸으면 실제로 돌린 명령을 적는다(예: "`./gradlew spotlessCheck` 통과, 테스트 미실행(설정만 변경)").
