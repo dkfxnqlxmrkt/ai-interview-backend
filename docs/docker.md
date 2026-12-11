@@ -27,10 +27,10 @@ docker build -t ai-interview-backend:local .
 
 | 키 | 필수 | 기본값 | 설명 |
 | --- | --- | --- | --- |
-| `DB_HOST` `DB_PORT` | | `localhost` `5432` | PostgreSQL 주소. bridge 네트워크·k3s에서는 넣어야 한다 |
+| `DB_HOST` `DB_PORT` | | `localhost` `5432` | PostgreSQL 주소. compose 네트워크(`postgres`)·k3s에서는 넣어야 한다 |
 | `DB_NAME` `DB_USER` | | `ai_interview` | infra `.env`와 같은 키 |
 | `DB_PASSWORD` | ✓ | | |
-| `KAFKA_BOOTSTRAP_SERVERS` | ✓ | | 브로커 주소 |
+| `KAFKA_BOOTSTRAP_SERVERS` | ✓ | | 브로커 주소. compose 네트워크 컨테이너는 `kafka:29092`, 호스트 프로세스는 `localhost:9092` |
 | `JWT_SECRET` | ✓ | | HS256 키, 32바이트 이상 |
 | `GOOGLE_CLIENT_ID` `GOOGLE_CLIENT_SECRET` | ✓ | | Google OAuth2 |
 | `OAUTH2_REDIRECT_URI` | ✓ | | 로그인 후 돌아갈 프론트엔드 주소 |
@@ -44,26 +44,58 @@ docker build -t ai-interview-backend:local .
 
 ## 실행
 
-로컬 인프라(`ai-interview-infra` compose)에 붙일 때는 `--network host`를 쓴다. infra Kafka의 advertised listener가 `localhost:9092`라서 bridge 네트워크의 컨테이너는 브로커에 붙지 못한다. 비밀값은 infra `.env`를 `--env-file`로 넘긴다(Docker가 읽으며 이미지에는 들어가지 않는다).
+### 로컬 인프라와 함께: infra compose `app` 프로필 (기본)
+
+`ai-interview-infra`의 compose `app` 프로필이 이 레포를 빌드해(`build: ../ai-interview-backend` → `ai-interview-backend:local`) postgres·kafka와 같은 네트워크에서 띄운다(AIS-55). 비밀값은 infra `.env`를 `env_file`로 넣고, 컨테이너 안 주소(`DB_HOST=postgres`, `KAFKA_BOOTSTRAP_SERVERS=kafka:29092`, `AI_WORKER_BASE_URL=http://worker:8000`)와 `OAUTH2_REDIRECT_URI`·`CORS_ALLOWED_ORIGINS`(`http://localhost:5173` 기준)는 compose가 넣는다.
 
 ```bash
-docker run --rm --network host \
-  --env-file ../ai-interview-infra/.env \
-  -e KAFKA_BOOTSTRAP_SERVERS=localhost:9092 \
-  -e AI_WORKER_BASE_URL=http://localhost:8000 \
-  -e OAUTH2_REDIRECT_URI=http://localhost:5173/oauth2/callback \
-  -e CORS_ALLOWED_ORIGINS=http://localhost:5173 \
-  ai-interview-backend:local
+cd ../ai-interview-infra
+docker compose --profile app up -d --build        # postgres·kafka + backend·worker (이미지 빌드 포함)
+docker compose --profile app ps                   # backend가 healthy인지 확인
+docker compose --profile app logs -f backend
 
 curl localhost:8080/actuator/health            # {"groups":["liveness","readiness"],"status":"UP"}
 curl localhost:8080/actuator/health/liveness   # k8s livenessProbe
 curl localhost:8080/actuator/health/readiness  # k8s readinessProbe
 ```
 
-- 호스트 8080 포트를 `bootRun` 등이 쓰고 있으면 `-e SERVER_PORT=18080`처럼 바꾼다.
+- worker도 함께 뜬다. Ollama 없이 띄우려면 `LLM_PROVIDER=fake docker compose --profile app up -d`. 자세한 명령은 infra `CLAUDE.md`를 따른다.
+- 호스트에서 `bootRun`이 8080을 쓰고 있으면 포트 충돌로 뜨지 않는다. 둘 중 하나만 쓴다.
+- compose healthcheck는 JRE 이미지에 curl·wget이 없어 `bash`의 `/dev/tcp`로 `/actuator/health/readiness`를 불러 `"status":"UP"`를 확인한다.
+
+### 단독 `docker run`: compose 네트워크에 붙이기
+
+이 레포에서 빌드한 이미지를 직접 띄울 때는 infra compose 네트워크(`ai-interview-infra_default`, compose 프로젝트 이름 = infra 폴더 이름. `docker network ls`로 확인)에 붙인다. infra Kafka가 컨테이너용 리스너 `kafka:29092`를 따로 광고하므로 같은 네트워크의 컨테이너는 이 주소로 브로커에 붙는다. 비밀값은 infra `.env`를 `--env-file`로 넘긴다(Docker가 읽으며 이미지에는 들어가지 않는다).
+
+```bash
+docker run --rm --name ai-interview-backend-dev \
+  --network ai-interview-infra_default -p 18080:8080 \
+  --env-file ../ai-interview-infra/.env \
+  -e DB_HOST=postgres \
+  -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 \
+  -e AI_WORKER_BASE_URL=http://worker:8000 \
+  -e OAUTH2_REDIRECT_URI=http://localhost:5173/oauth2/callback \
+  -e CORS_ALLOWED_ORIGINS=http://localhost:5173 \
+  ai-interview-backend:local
+
+curl localhost:18080/actuator/health
+```
+
+- 호스트 포트는 compose `backend`(8080)·`bootRun`과 겹치지 않게 `-p 18080:8080`처럼 바꾼다. 컨테이너 이름도 compose의 `ai-interview-backend`와 다르게 준다.
+- `AI_WORKER_BASE_URL`은 compose `worker`가 떠 있을 때의 주소다. 기동·헬스 체크에는 Worker가 없어도 된다.
+- Kafka 브로커는 `kafka:29092`(컨테이너용)를 쓴다. `localhost:9092`는 호스트용 리스너라 compose 네트워크 컨테이너에서는 브로커에 붙지 못한다.
+
+### 호스트 프로세스로 실행
+
+컨테이너 없이 호스트에서 `bootRun`(`local` 프로필)으로 실행하면 지금처럼 `localhost:5432`·`localhost:9092`(호스트용 리스너)에 붙는다. 방법은 레포 `CLAUDE.md`의 "로컬 실행"을 따른다.
+
+### 참고
+
 - `readiness` 그룹은 기본 구성(`readinessState`)이라 DB 상태를 보지 않는다. DB 상태는 `/actuator/health`의 `db`에 들어간다(상세는 인증 없이 보이지 않는다).
 
-## 측정값 (2026-12-12, 12코어 CPU, Docker 29.10, `--network host`, 로컬 infra PostgreSQL·Kafka)
+## 측정값 (2026-12-12, 12코어 CPU, Docker 29.10, 로컬 infra PostgreSQL·Kafka)
+
+측정 조건: AIS-55 이전(infra Kafka에 컨테이너용 리스너가 없던 때)에 `docker run --network host`로 띄워 잰 값이다. 네트워크 방식만 다르고 이미지는 같으므로 값은 그대로 둔다.
 
 | 항목 | 값 |
 | --- | --- |
