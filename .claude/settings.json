@@ -1,5 +1,16 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "extraKnownMarketplaces": {
+    "ai-interview": {
+      "source": {
+        "source": "directory",
+        "path": "/home/ljw/workspace/ai-interview"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "aic@ai-interview": true
+  },
   "permissions": {
     "allow": [
       "Bash(./gradlew build:*)",
@@ -15,20 +26,34 @@
       "Bash(git branch:*)",
       "Bash(git show:*)",
       "Bash(git fetch:*)",
+      "Bash(git ls-files:*)",
       "Bash(gh pr view:*)",
       "Bash(gh pr list:*)",
       "Bash(gh pr diff:*)",
-      "Bash(gh pr checks:*)"
+      "Bash(gh pr checks:*)",
+      "mcp__claude_ai_Atlassian__getJiraIssue",
+      "mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql",
+      "mcp__claude_ai_Atlassian__getConfluenceContent",
+      "mcp__claude_ai_Atlassian__searchConfluence"
     ],
     "deny": [
       "Read(./.env)",
       "Read(./.env.*)",
+      "Read(../ai-interview-*/.env)",
+      "Read(../ai-interview-*/.env.*)",
       "Read(./**/application-secret*.yml)",
       "Bash(git push --force:*)",
       "Bash(git push -f:*)",
       "Bash(git commit --no-verify:*)",
       "Bash(git commit -n:*)",
-      "Bash(git push --no-verify:*)"
+      "Bash(git push --no-verify:*)",
+      "Read(./build/**)",
+      "Read(./.gradle/**)",
+      "Read(./.idea/**)",
+      "Read(../ai-interview-*/node_modules/**)",
+      "Read(../ai-interview-*/.venv/**)",
+      "Read(../ai-interview-*/build/**)",
+      "Read(../ai-interview-*/.gradle/**)"
     ]
   },
   "hooks": {
@@ -39,15 +64,6 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/protect-migrations.sh"
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/block-no-verify.sh"
           }
         ]
       }
