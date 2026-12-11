@@ -36,11 +36,20 @@ AI 면접 시스템의 Spring Boot 백엔드 레포지토리. 멀티레포 구�
 ./gradlew bootRun --args='--spring.profiles.active=local'
 ```
 
-- `local` 프로필 + `localhost:5432` PostgreSQL, `localhost:9092` Kafka(`ai-interview-infra`의 docker compose) 필요. 접속 정보는 `application-local.yml`에만 있다.
+- `local` 프로필 + `localhost:5432` PostgreSQL, `localhost:9092` Kafka(`ai-interview-infra`의 docker compose) 필요. DB 주소는 `application.yml`이 `DB_HOST`(기본 `localhost`)·`DB_PORT`(기본 `5432`)·`DB_NAME`·`DB_USER`로 만들고, Kafka 주소는 `application-local.yml`에 있다.
   - 비밀값은 `../ai-interview-infra/.env` 하나만 채우면 된다(키 목록은 infra `.env.example`, 필수: `DB_NAME`·`DB_USER`(기본 `ai_interview`), `DB_PASSWORD`, `JWT_SECRET`(32바이트 이상), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`). `local` 프로필만 `spring.config.import: optional:file:../ai-interview-infra/.env[.properties]`로 읽고, 파일이 없으면 무시한다.
   - 같은 키의 OS 환경변수가 있으면 환경변수가 `.env`보다 우선한다(Spring 외부 설정 우선순위: 환경변수 > config 파일·import). `.env`는 properties 형식으로 읽으므로 값을 따옴표로 감싸지 않는다.
   - `local` 외 프로필은 `OAUTH2_REDIRECT_URI`, `CORS_ALLOWED_ORIGINS`, `AI_WORKER_BASE_URL`, `KAFKA_BOOTSTRAP_SERVERS`도 필요하고, 로그가 JSON(설계 문서 4-2 형식)으로 출력된다.
   - 이메일 알림(선택, infra `.env`나 환경변수): `APP_NOTIFICATION_EMAIL_ENABLED=true`와 `MAIL_HOST`, `MAIL_PORT`(기본 587), `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`
+
+## 컨테이너 이미지
+
+```bash
+docker build -t ai-interview-backend:local .
+```
+
+- 멀티 스테이지 `Dockerfile`(JRE 25, 비루트 uid 10001), 허용 목록 `.dockerignore`. 실행 환경변수·측정값은 `docs/docker.md`.
+- 헬스 체크: `/actuator/health`, k8s probe용 `/actuator/health/liveness`·`/actuator/health/readiness`(인증 없음).
 
 ## 프로젝트 구조
 
