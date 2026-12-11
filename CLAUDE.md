@@ -80,6 +80,7 @@ docker build -t ai-interview-backend:local .
 ### 보안
 - 비밀번호, API Key, Secret 등은 커밋하지 않는다. `${ENV_VAR}` 형태로 주입한다.
 - `.env`, `application-secret*.yml` 등 민감 파일을 읽거나 커밋하지 않는다.
+  - `.claude/settings.json` deny는 실제 비밀값 파일(`.env`, `.env.local`, `.env.*.local`, `.env.development`, `.env.production`, `.env.test`, 이웃 레포 포함)만 막는다. 키 목록 원본인 `.env.example`(infra 포함)은 읽을 수 있다. 새 비밀값 파일 이름을 쓰게 되면 deny에 추가한다.
 
 ## Git 워크플로
 
