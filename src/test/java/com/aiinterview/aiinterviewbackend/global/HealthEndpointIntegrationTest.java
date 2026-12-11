@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.aiinterview.aiinterviewbackend.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -23,6 +25,15 @@ class HealthEndpointIntegrationTest {
     @Test
     void 이메일을_쓰지_않아도_헬스_체크는_UP이다() throws Exception {
         mockMvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+    }
+
+    /** k3s liveness·readiness probe가 쓰는 그룹 엔드포인트는 토큰 없이 열려 있다. */
+    @ParameterizedTest
+    @ValueSource(strings = {"/actuator/health/liveness", "/actuator/health/readiness"})
+    void probe_그룹은_인증_없이_UP이다(String path) throws Exception {
+        mockMvc.perform(get(path))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"));
     }

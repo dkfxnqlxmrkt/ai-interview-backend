@@ -2,6 +2,14 @@ spring:
   application:
     name: ai-interview-backend
 
+  # DB 주소는 infra .env·AI Worker와 같은 키(DB_HOST·DB_PORT·DB_NAME·DB_USER·DB_PASSWORD)로 받는다.
+  # 기본값은 로컬 infra compose(localhost:5432). 컨테이너·k3s에서는 DB_HOST 등을 환경변수로 넣는다.
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:ai_interview}
+    username: ${DB_USER:ai_interview}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+
   jpa:
     hibernate:
       ddl-auto: validate
@@ -117,6 +125,11 @@ logging:
       console: com.aiinterview.aiinterviewbackend.global.logging.JsonLogFormatter
 
 management:
+  endpoint:
+    health:
+      # /actuator/health/liveness·/readiness 그룹을 켠다. k3s probe가 쓴다(AIS-27).
+      probes:
+        enabled: true
   health:
     mail:
       # 이메일은 부가 알림이므로 SMTP 상태로 서비스 헬스(readiness)를 DOWN으로 만들지 않는다.
