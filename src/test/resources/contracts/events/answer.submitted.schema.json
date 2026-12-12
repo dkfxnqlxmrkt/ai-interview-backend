@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.ai-interview/events/answer.submitted.schema.json",
+  "title": "answer.submitted",
+  "description": "Core API → AI Worker. 문항별 비동기 채점 요청. 키 sessionId, 헤더 X-Trace-Id·X-Event-Id·X-Retry-Count.",
+  "x-source": [
+    "Confluence 3-3 문서 2장 2-1",
+    "backend AnswerSubmittedEvent, KafkaEventPublisher, EventEnvelope"
+  ],
+  "type": "object",
+  "required": [
+    "eventId",
+    "traceId",
+    "eventType",
+    "occurredAt",
+    "payload"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+      "description": "UUID. 헤더 X-Event-Id와 같은 값. 멱등성 판단(processed_events)에 쓴다."
+    },
+    "traceId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "헤더 X-Trace-Id와 같은 값"
+    },
+    "eventType": {
+      "const": "ANSWER_SUBMITTED"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})$",
+      "description": "오프셋을 포함한 ISO-8601 (예: 2026-12-03T11:30:00.123+09:00). 오프셋 없는 값은 위반"
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "sessionId",
+        "userId",
+        "qaLogId",
+        "step",
+        "occupation",
+        "experience",
+        "questionText",
+        "answerText"
+      ],
+      "properties": {
+        "sessionId": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "userId": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "qaLogId": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "step": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occupation": {
+          "type": "string",
+          "enum": [
+            "BM",
+            "SM",
+            "PS",
+            "RND",
+            "ICT",
+            "ARD",
+            "MM"
+          ]
+        },
+        "experience": {
+          "type": "string",
+          "enum": [
+            "NEW",
+            "EXPERIENCED"
+          ]
+        },
+        "questionText": {
+          "type": "string",
+          "minLength": 1
+        },
+        "answerText": {
+          "type": "string",
+          "maxLength": 5000,
+          "description": "빈 문자열은 무응답(채점 대상)"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

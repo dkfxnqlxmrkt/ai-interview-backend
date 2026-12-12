@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.ai-interview/rest/interviews/next-question.response.schema.json",
+  "title": "다음 질문 응답 200",
+  "description": "POST /api/v1/interviews/sessions/{sessionId}/questions/next",
+  "x-source": [
+    "Confluence 3-2 문서 2-2",
+    "backend QuestionResponse"
+  ],
+  "type": "object",
+  "required": [
+    "qaLogId",
+    "step",
+    "questionType",
+    "questionText"
+  ],
+  "properties": {
+    "qaLogId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "step": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "questionType": {
+      "type": "string",
+      "enum": [
+        "MAIN",
+        "FOLLOW_UP"
+      ]
+    },
+    "questionText": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false
+}

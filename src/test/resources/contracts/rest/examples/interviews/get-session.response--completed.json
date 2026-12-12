@@ -1,0 +1,22 @@
+{
+  "sessionId": 1024,
+  "occupation": "ICT",
+  "experience": "EXPERIENCED",
+  "status": "COMPLETED",
+  "createdAt": "2026-12-03T11:20:00",
+  "finishedAt": "2026-12-03T11:40:00",
+  "completedAt": "2026-12-03T11:40:08",
+  "qaLogs": [
+    {
+      "qaLogId": 5011,
+      "step": 1,
+      "questionType": "MAIN",
+      "questionText": "대용량 트래픽을 처리했던 경험을 말씀해 주세요.",
+      "answerText": "주문 API에 캐시와 큐를 도입했습니다.",
+      "answerTimeSec": 62,
+      "analysisStatus": "COMPLETED",
+      "score": 88.0,
+      "aiFeedback": "수치 근거가 좋습니다."
+    }
+  ]
+}

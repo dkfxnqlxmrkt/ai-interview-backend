@@ -1,0 +1,21 @@
+{
+  "sessionId": 1024,
+  "occupation": "ICT",
+  "experience": "EXPERIENCED",
+  "nextStep": 3,
+  "maxQuestions": 5,
+  "qaHistory": [
+    {
+      "step": 1,
+      "questionType": "MAIN",
+      "questionText": "대용량 트래픽을 처리했던 경험을 말씀해 주세요.",
+      "answerText": "주문 API에 캐시와 큐를 도입해 피크 트래픽을 처리했습니다."
+    },
+    {
+      "step": 2,
+      "questionType": "FOLLOW_UP",
+      "questionText": "그때 병목의 원인은 무엇이었나요?",
+      "answerText": ""
+    }
+  ]
+}

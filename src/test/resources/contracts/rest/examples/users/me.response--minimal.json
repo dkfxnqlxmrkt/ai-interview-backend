@@ -1,0 +1,11 @@
+{
+  "userId": 43,
+  "name": "김철수",
+  "email": "kim@example.com",
+  "phoneNumber": null,
+  "birthDate": null,
+  "gender": null,
+  "role": "ROLE_USER",
+  "createdAt": "2026-12-02T10:30:15.123456",
+  "oauthConnections": []
+}

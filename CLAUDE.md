@@ -83,6 +83,10 @@ docker build -t ai-interview-backend:local .
 - Consumer는 비즈니스 로직과 같은 트랜잭션에서 `ProcessedEvents.markProcessed(eventId, consumerGroup)`를 호출하고, `false`면 건너뛴다. SSE·이메일 같은 DB 밖 부수 효과는 커밋 후(AFTER_COMMIT)에 실행한다.
 - 계약과 다른 메시지는 `InvalidEventException`을 던진다. 재시도 없이 바로 `<토픽>.dlq`로 간다. 그 밖의 예외는 3회 재시도 후 DLQ로 간다.
 
+### 레포 간 계약
+- `src/test/resources/contracts/`(JSON Schema + 예시, 구조는 그 폴더 `README.md`)가 backend·worker·frontend 계약의 기계 검증용 원본이다. worker·frontend CI가 `develop`에서 이 폴더를 받아 검증한다.
+- REST 응답·Kafka 이벤트·AI Worker 요청 형식을 바꾸면 같은 PR에서 스키마·예시를 함께 바꾼다(원본 Confluence 문서 → backend → 소비 레포 순서). 계약 테스트는 `contract` 패키지, 검증 헬퍼는 `support/Contracts`.
+
 ### 보안
 - 비밀번호, API Key, Secret 등은 커밋하지 않는다. `${ENV_VAR}` 형태로 주입한다.
 - `.env`, `application-secret*.yml` 등 민감 파일을 읽거나 커밋하지 않는다.

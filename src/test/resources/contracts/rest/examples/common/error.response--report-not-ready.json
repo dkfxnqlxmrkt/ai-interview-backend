@@ -1,0 +1,8 @@
+{
+  "timestamp": "2026-12-08T10:15:30.123456789+09:00",
+  "status": 409,
+  "code": "REPORT_NOT_READY",
+  "message": "리포트가 아직 생성되지 않았습니다.",
+  "path": "/api/v1/interviews/sessions/1024/report",
+  "traceId": "3f9a1c0e7b2d4a61"
+}

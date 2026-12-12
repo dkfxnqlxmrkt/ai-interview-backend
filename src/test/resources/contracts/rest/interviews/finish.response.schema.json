@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.ai-interview/rest/interviews/finish.response.schema.json",
+  "title": "면접 종료 응답 202",
+  "description": "POST /api/v1/interviews/sessions/{sessionId}/finish",
+  "x-source": [
+    "Confluence 3-2 문서 2-2",
+    "backend SessionFinishedResponse"
+  ],
+  "type": "object",
+  "required": [
+    "sessionId",
+    "status"
+  ],
+  "properties": {
+    "sessionId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "IN_PROGRESS",
+        "ANALYZING",
+        "COMPLETED",
+        "FAILED"
+      ],
+      "description": "정상 처리되면 ANALYZING"
+    }
+  },
+  "additionalProperties": false
+}

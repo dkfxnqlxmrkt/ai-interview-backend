@@ -1,0 +1,16 @@
+{
+  "userId": 42,
+  "name": "홍길동",
+  "email": "user@example.com",
+  "phoneNumber": "010-1234-5678",
+  "birthDate": "1998-03-15",
+  "gender": "M",
+  "role": "ROLE_USER",
+  "createdAt": "2026-12-01T09:00:00",
+  "oauthConnections": [
+    {
+      "provider": "GOOGLE",
+      "connectedAt": "2026-12-01T09:00:00"
+    }
+  ]
+}

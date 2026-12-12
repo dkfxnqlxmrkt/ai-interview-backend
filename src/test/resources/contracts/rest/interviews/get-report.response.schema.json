@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.ai-interview/rest/interviews/get-report.response.schema.json",
+  "title": "종합 리포트 응답 200",
+  "description": "GET /api/v1/interviews/sessions/{sessionId}/report (없으면 409 REPORT_NOT_READY)",
+  "x-source": [
+    "Confluence 3-2 문서 2-2",
+    "backend ReportResponse, CategoryScores"
+  ],
+  "type": "object",
+  "required": [
+    "reportId",
+    "sessionId",
+    "totalScore",
+    "categoryScores",
+    "overallFeedback",
+    "strengths",
+    "weaknesses",
+    "createdAt",
+    "items"
+  ],
+  "properties": {
+    "reportId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "sessionId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "totalScore": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "categoryScores": {
+      "type": "object",
+      "required": [
+        "expertise",
+        "logic",
+        "communication",
+        "attitude"
+      ],
+      "properties": {
+        "expertise": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "직무 전문성"
+        },
+        "logic": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "논리성"
+        },
+        "communication": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "전달력"
+        },
+        "attitude": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "태도·인성"
+        }
+      },
+      "additionalProperties": false
+    },
+    "overallFeedback": {
+      "type": "string"
+    },
+    "strengths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "weaknesses": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "createdAt": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?$",
+      "description": "오프셋 없는 ISO-8601 LocalDateTime (예: 2026-12-03T11:20:00)"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "step",
+          "questionType",
+          "questionText",
+          "answerText",
+          "analysisStatus",
+          "score",
+          "aiFeedback",
+          "idealAnswerSummary"
+        ],
+        "properties": {
+          "step": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "questionType": {
+            "type": "string",
+            "enum": [
+              "MAIN",
+              "FOLLOW_UP"
+            ]
+          },
+          "questionText": {
+            "type": "string",
+            "minLength": 1
+          },
+          "answerText": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "미답변이면 null"
+          },
+          "analysisStatus": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ANALYZING",
+              "COMPLETED",
+              "FAILED",
+              "SKIPPED"
+            ]
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100,
+            "description": "SKIPPED면 null"
+          },
+          "aiFeedback": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "SKIPPED면 null"
+          },
+          "idealAnswerSummary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "근거 지식이 없으면 null"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

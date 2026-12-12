@@ -1,0 +1,41 @@
+{
+  "reportId": 305,
+  "sessionId": 1024,
+  "totalScore": 87.5,
+  "categoryScores": {
+    "expertise": 90.0,
+    "logic": 85.0,
+    "communication": 88.0,
+    "attitude": 87.0
+  },
+  "overallFeedback": "전반적으로 논리적입니다.",
+  "strengths": [
+    "구체적인 수치 제시"
+  ],
+  "weaknesses": [
+    "결론이 늦음"
+  ],
+  "createdAt": "2026-12-03T11:40:08",
+  "items": [
+    {
+      "step": 1,
+      "questionType": "MAIN",
+      "questionText": "대용량 트래픽을 처리했던 경험을 말씀해 주세요.",
+      "answerText": "주문 API에 캐시와 큐를 도입했습니다.",
+      "analysisStatus": "COMPLETED",
+      "score": 88.0,
+      "aiFeedback": "수치 근거가 좋습니다.",
+      "idealAnswerSummary": "병목 지점 파악 → 캐시·비동기 처리 → 수치로 효과 검증"
+    },
+    {
+      "step": 2,
+      "questionType": "FOLLOW_UP",
+      "questionText": "그때 병목의 원인은 무엇이었나요?",
+      "answerText": null,
+      "analysisStatus": "SKIPPED",
+      "score": null,
+      "aiFeedback": null,
+      "idealAnswerSummary": null
+    }
+  ]
+}

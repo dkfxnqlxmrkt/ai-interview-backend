@@ -1,0 +1,8 @@
+{
+  "timestamp": "2026-12-08T10:15:30.123+09:00",
+  "status": 503,
+  "code": "AI_WORKER_UNAVAILABLE",
+  "message": "AI 서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.",
+  "path": "/api/v1/interviews/sessions",
+  "traceId": "3f9a1c0e7b2d4a61"
+}
