@@ -1,6 +1,7 @@
 package com.aiinterview.aiinterviewbackend.interview;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.aiinterview.aiinterviewbackend.interview.domain.CategoryScores;
 import com.aiinterview.aiinterviewbackend.interview.domain.InterviewQaLog;
@@ -11,9 +12,14 @@ import com.aiinterview.aiinterviewbackend.interview.domain.QuestionType;
 import com.aiinterview.aiinterviewbackend.support.IntegrationTest;
 import java.math.BigDecimal;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
@@ -32,6 +38,9 @@ class InterviewReportMappingIntegrationTest {
 
     @Autowired
     InterviewQaLogRepository qaLogRepository;
+
+    private static final String VALID_CATEGORY_SCORES =
+            "'{\"expertise\": 90.0, \"logic\": 85.0, \"communication\": 88.0, \"attitude\": 87.0}'::jsonb";
 
     Long sessionId;
 
@@ -69,16 +78,58 @@ class InterviewReportMappingIntegrationTest {
     }
 
     @Test
-    void JSONB_필드가_비어_있으면_null로_읽는다() {
-        jdbcTemplate.update(
-                "INSERT INTO interview_reports (session_idx, overall_feedback) VALUES (?, '총평')", sessionId);
+    void 강점_약점이_빈_배열이면_빈_목록으로_읽는다() {
+        insertReport("87.5", VALID_CATEGORY_SCORES, "'[]'::jsonb", "'[]'::jsonb");
 
         InterviewReport report = reportRepository.findBySessionId(sessionId).orElseThrow();
 
-        assertThat(report.getTotalScore()).isNull();
-        assertThat(report.getCategoryScores()).isNull();
-        assertThat(report.getStrengths()).isNull();
-        assertThat(report.getWeaknesses()).isNull();
+        assertThat(report.getStrengths()).isEmpty();
+        assertThat(report.getWeaknesses()).isEmpty();
+    }
+
+    /** 계약(get-report)은 네 필드를 non-null로 정했다. AI Worker가 null을 넣으려 하면 DB 제약(V5)이 막는다. */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("invalidReports")
+    void 점수나_강약점이_계약과_다르면_리포트를_저장할_수_없다(
+            String description, String totalScore, String categoryScores, String strengths, String weaknesses) {
+        assertThatThrownBy(() -> insertReport(totalScore, categoryScores, strengths, weaknesses))
+                .isInstanceOf(DataIntegrityViolationException.class);
+
+        assertThat(reportRepository.findBySessionId(sessionId)).isEmpty();
+    }
+
+    static Stream<Arguments> invalidReports() {
+        String array = "'[\"강점\"]'::jsonb";
+        return Stream.of(
+                Arguments.of("total_score NULL", "NULL", VALID_CATEGORY_SCORES, array, array),
+                Arguments.of("category_scores NULL", "87.5", "NULL", array, array),
+                Arguments.of("strengths NULL", "87.5", VALID_CATEGORY_SCORES, "NULL", array),
+                Arguments.of("weaknesses NULL", "87.5", VALID_CATEGORY_SCORES, array, "NULL"),
+                Arguments.of("category_scores JSON null", "87.5", "'null'::jsonb", array, array),
+                Arguments.of("category_scores 배열", "87.5", "'[]'::jsonb", array, array),
+                Arguments.of(
+                        "category_scores 범주 누락",
+                        "87.5",
+                        "'{\"expertise\": 90.0, \"logic\": 85.0, \"communication\": 88.0}'::jsonb",
+                        array,
+                        array),
+                Arguments.of(
+                        "category_scores 범주 값 null",
+                        "87.5",
+                        "'{\"expertise\": 90.0, \"logic\": 85.0, \"communication\": 88.0, \"attitude\": null}'::jsonb",
+                        array,
+                        array),
+                Arguments.of("strengths JSON null", "87.5", VALID_CATEGORY_SCORES, "'null'::jsonb", array),
+                Arguments.of("weaknesses 객체", "87.5", VALID_CATEGORY_SCORES, array, "'{}'::jsonb"));
+    }
+
+    /** 값은 SQL 리터럴 그대로 넣는다(NULL·JSON null을 구분하려고). 테스트 상수만 넘긴다. */
+    private void insertReport(String totalScore, String categoryScores, String strengths, String weaknesses) {
+        jdbcTemplate.update("""
+                INSERT INTO interview_reports
+                    (session_idx, total_score, category_scores, overall_feedback, strengths, weaknesses)
+                VALUES (?, %s, %s, '총평', %s, %s)
+                """.formatted(totalScore, categoryScores, strengths, weaknesses), sessionId);
     }
 
     @Test
