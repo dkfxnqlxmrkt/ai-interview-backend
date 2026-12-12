@@ -30,6 +30,12 @@ AI 면접 시스템의 Spring Boot 백엔드 레포지토리. 멀티레포 구�
   - Kafka 토픽은 테스트끼리 공유하므로 메시지 키(테스트가 만든 sessionId·userId)로 걸러서 본다. (`support/KafkaTestRecords`)
   - `@MockitoBean`·`@TestPropertySource`로 컨텍스트를 따로 띄우는 테스트는 `app.notification.consumer-group`을 다르게 준다. 같은 Consumer Group이면 컨텍스트끼리 파티션을 나눠 가져 다른 테스트가 메시지를 받지 못한다.
 
+### CI (GitHub Actions)
+
+- `.github/workflows/ci.yml`: `develop` 대상 PR과 `develop` push마다 JDK 25(temurin, Gradle 캐시)로 `./gradlew build`(spotlessCheck + 테스트)를 돌린다. Testcontainers는 러너의 Docker를 쓴다. 실패하면 `build/reports/tests`를 artifact `test-reports`로 올린다.
+- 체크 이름은 `test`이고 `develop` 브랜치 보호의 필수 체크다. 실패하면 PR을 병합할 수 없다. 필수 체크이므로 워크플로에 `paths` 필터를 걸지 않는다(문서만 바뀐 PR에서 체크가 안 돌면 병합이 막힌다).
+- job 이름을 바꾸면 브랜치 보호의 필수 체크 이름도 같이 바꾼다.
+
 ## 로컬 실행
 
 ```bash
@@ -109,4 +115,5 @@ Claude Code 작업 시 추가 사항:
   - API 계층·에러 코드: 요청·응답·경로·에러 코드 변경과 프론트엔드·Worker 호환성 (호환되지 않으면 `BREAKING CHANGE`)
   - 보안 설정·빌드 의존성: 바뀐 인증·인가·CORS 규칙, 추가·변경한 의존성
 - Docker가 실행 중이 아니어서 테스트를 못 돌렸으면 그 사실을 그대로 적는다. 결과를 추측해 적지 않는다.
+- 병합 전 `gh pr checks`로 CI 체크 `test` 통과를 확인한다.
 - 테스트 항목 형식: "`./gradlew build` 통과 (테스트 n개)". 일부만 돌렸으면 실제로 돌린 명령을 적는다(예: "`./gradlew spotlessCheck` 통과, 테스트 미실행(설정만 변경)").
