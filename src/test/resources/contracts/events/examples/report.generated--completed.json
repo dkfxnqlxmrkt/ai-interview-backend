@@ -1,0 +1,13 @@
+{
+  "eventId": "770e8400-e29b-41d4-a716-446655440002",
+  "traceId": "9f8e7d6c5b4a3210",
+  "eventType": "REPORT_GENERATED",
+  "occurredAt": "2026-12-03T11:40:08.000+09:00",
+  "payload": {
+    "sessionId": 1024,
+    "userId": 42,
+    "reportId": 305,
+    "totalScore": 87.5,
+    "status": "COMPLETED"
+  }
+}

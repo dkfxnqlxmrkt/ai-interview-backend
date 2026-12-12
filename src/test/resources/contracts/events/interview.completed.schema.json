@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.ai-interview/events/interview.completed.schema.json",
+  "title": "interview.completed",
+  "description": "Core API → AI Worker. 종합 리포트 생성 요청. 재발행할 때마다 eventId가 새로 생긴다. 키 sessionId.",
+  "x-source": [
+    "Confluence 3-3 문서 2장 2-2",
+    "backend InterviewCompletedEvent, KafkaEventPublisher, EventEnvelope"
+  ],
+  "type": "object",
+  "required": [
+    "eventId",
+    "traceId",
+    "eventType",
+    "occurredAt",
+    "payload"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+      "description": "UUID. 헤더 X-Event-Id와 같은 값. 멱등성 판단(processed_events)에 쓴다."
+    },
+    "traceId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "헤더 X-Trace-Id와 같은 값"
+    },
+    "eventType": {
+      "const": "INTERVIEW_COMPLETED"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})$",
+      "description": "오프셋을 포함한 ISO-8601 (예: 2026-12-03T11:30:00.123+09:00). 오프셋 없는 값은 위반"
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "sessionId",
+        "userId",
+        "occupation",
+        "experience",
+        "totalQuestions"
+      ],
+      "properties": {
+        "sessionId": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "userId": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occupation": {
+          "type": "string",
+          "enum": [
+            "BM",
+            "SM",
+            "PS",
+            "RND",
+            "ICT",
+            "ARD",
+            "MM"
+          ]
+        },
+        "experience": {
+          "type": "string",
+          "enum": [
+            "NEW",
+            "EXPERIENCED"
+          ]
+        },
+        "totalQuestions": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "분석 대상 문항 수 (SKIPPED 제외)"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

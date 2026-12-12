@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.ai-interview/rest/interviews/create-session.response.schema.json",
+  "title": "세션 생성 응답 201",
+  "description": "POST /api/v1/interviews/sessions (Location 헤더 포함)",
+  "x-source": [
+    "Confluence 3-2 문서 2-2",
+    "backend SessionCreatedResponse, QuestionResponse"
+  ],
+  "type": "object",
+  "required": [
+    "sessionId",
+    "status",
+    "occupation",
+    "experience",
+    "maxQuestions",
+    "question"
+  ],
+  "properties": {
+    "sessionId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "IN_PROGRESS",
+        "ANALYZING",
+        "COMPLETED",
+        "FAILED"
+      ]
+    },
+    "occupation": {
+      "type": "string",
+      "enum": [
+        "BM",
+        "SM",
+        "PS",
+        "RND",
+        "ICT",
+        "ARD",
+        "MM"
+      ]
+    },
+    "experience": {
+      "type": "string",
+      "enum": [
+        "NEW",
+        "EXPERIENCED"
+      ]
+    },
+    "maxQuestions": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "question": {
+      "type": "object",
+      "required": [
+        "qaLogId",
+        "step",
+        "questionType",
+        "questionText"
+      ],
+      "properties": {
+        "qaLogId": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "step": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "questionType": {
+          "type": "string",
+          "enum": [
+            "MAIN",
+            "FOLLOW_UP"
+          ]
+        },
+        "questionText": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

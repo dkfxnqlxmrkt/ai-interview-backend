@@ -1,0 +1,14 @@
+{
+  "timestamp": "2026-12-08T10:15:30.123+09:00",
+  "status": 400,
+  "code": "INVALID_INPUT",
+  "message": "요청 값이 올바르지 않습니다.",
+  "path": "/api/v1/auth/signup",
+  "traceId": "3f9a1c0e7b2d4a61",
+  "fieldErrors": [
+    {
+      "field": "email",
+      "message": "올바른 형식의 이메일 주소여야 합니다"
+    }
+  ]
+}

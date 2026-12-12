@@ -1,0 +1,33 @@
+{
+  "sessionId": 1024,
+  "occupation": "ICT",
+  "experience": "EXPERIENCED",
+  "status": "ANALYZING",
+  "createdAt": "2026-12-03T11:20:00",
+  "finishedAt": "2026-12-03T11:40:00",
+  "completedAt": null,
+  "qaLogs": [
+    {
+      "qaLogId": 5011,
+      "step": 1,
+      "questionType": "MAIN",
+      "questionText": "대용량 트래픽을 처리했던 경험을 말씀해 주세요.",
+      "answerText": "주문 API에 캐시와 큐를 도입했습니다.",
+      "answerTimeSec": 62,
+      "analysisStatus": "COMPLETED",
+      "score": null,
+      "aiFeedback": null
+    },
+    {
+      "qaLogId": 5012,
+      "step": 2,
+      "questionType": "FOLLOW_UP",
+      "questionText": "그때 병목의 원인은 무엇이었나요?",
+      "answerText": null,
+      "answerTimeSec": 0,
+      "analysisStatus": "SKIPPED",
+      "score": null,
+      "aiFeedback": null
+    }
+  ]
+}

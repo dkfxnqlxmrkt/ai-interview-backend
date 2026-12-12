@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.ai-interview/rest/interviews/list-sessions.response.schema.json",
+  "title": "세션 목록 응답 200",
+  "description": "GET /api/v1/interviews/sessions?page=&size= (생성일 내림차순)",
+  "x-source": [
+    "Confluence 3-2 문서 2-2, 1-4(페이징)",
+    "backend PageResponse, SessionSummaryResponse"
+  ],
+  "type": "object",
+  "required": [
+    "content",
+    "page",
+    "size",
+    "totalElements",
+    "totalPages"
+  ],
+  "properties": {
+    "content": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "sessionId",
+          "occupation",
+          "experience",
+          "status",
+          "totalScore",
+          "questionCount",
+          "createdAt",
+          "completedAt"
+        ],
+        "properties": {
+          "sessionId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "occupation": {
+            "type": "string",
+            "enum": [
+              "BM",
+              "SM",
+              "PS",
+              "RND",
+              "ICT",
+              "ARD",
+              "MM"
+            ]
+          },
+          "experience": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "EXPERIENCED"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "IN_PROGRESS",
+              "ANALYZING",
+              "COMPLETED",
+              "FAILED"
+            ]
+          },
+          "totalScore": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100,
+            "description": "리포트가 없으면 null"
+          },
+          "questionCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "출제 문항 수 (SKIPPED 포함)"
+          },
+          "createdAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?$",
+            "description": "오프셋 없는 ISO-8601 LocalDateTime (예: 2026-12-03T11:20:00)"
+          },
+          "completedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?$",
+            "description": "오프셋 없는 ISO-8601 LocalDateTime (예: 2026-12-03T11:20:00)"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "page": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "size": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "totalElements": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "totalPages": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false
+}

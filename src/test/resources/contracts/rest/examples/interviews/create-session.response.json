@@ -1,0 +1,13 @@
+{
+  "sessionId": 1024,
+  "status": "IN_PROGRESS",
+  "occupation": "ICT",
+  "experience": "EXPERIENCED",
+  "maxQuestions": 5,
+  "question": {
+    "qaLogId": 5011,
+    "step": 1,
+    "questionType": "MAIN",
+    "questionText": "대용량 트래픽을 처리했던 경험을 말씀해 주세요."
+  }
+}

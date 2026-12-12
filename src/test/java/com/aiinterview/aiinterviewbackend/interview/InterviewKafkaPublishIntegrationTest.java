@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.aiinterview.aiinterviewbackend.global.kafka.KafkaTopics;
 import com.aiinterview.aiinterviewbackend.interview.application.InterviewTxService;
+import com.aiinterview.aiinterviewbackend.support.Contracts;
 import com.aiinterview.aiinterviewbackend.support.IntegrationTest;
 import com.aiinterview.aiinterviewbackend.support.KafkaTestRecords;
 import com.aiinterview.aiinterviewbackend.support.TestUsers;
@@ -34,7 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * 면접 도메인 이벤트가 커밋 후에만 Kafka로 발행되고, 메시지의 키·헤더·JSON 본문이 설계 문서 3-3의 2장과 같은지 확인한다.
  *
- * <p>토픽은 모든 테스트가 공유하므로 메시지 키(이 테스트가 만든 {@code sessionId})로 걸러서 본다.
+ * <p>본문은 레포 간 계약 {@code contracts/events/*.schema.json}으로도 검증한다. 토픽은 모든 테스트가 공유하므로 메시지 키(이 테스트가 만든 {@code sessionId})로 걸러서 본다.
  */
 @IntegrationTest
 class InterviewKafkaPublishIntegrationTest {
@@ -192,6 +193,10 @@ class InterviewKafkaPublishIntegrationTest {
 
     /** 공통 본문 필드와 헤더가 설계 문서 3-3의 2장과 같은지 확인한다. */
     private void assertEnvelope(ConsumerRecord<String, String> record, JsonNode body, String eventType) {
+        // 레포 간 계약(JSON Schema). worker가 같은 스키마로 소비 쪽을 검증한다.
+        Contracts.assertValid(
+                eventType.equals("ANSWER_SUBMITTED") ? Contracts.ANSWER_SUBMITTED : Contracts.INTERVIEW_COMPLETED,
+                record.value());
         assertThat(record.key()).isEqualTo(String.valueOf(sessionId));
         assertThat(body.propertyNames())
                 .containsExactlyInAnyOrder("eventId", "traceId", "eventType", "occurredAt", "payload");

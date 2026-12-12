@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.ai-interview/rest/notifications/sse-report-ready.data.schema.json",
+  "title": "SSE REPORT_READY data",
+  "description": "event: REPORT_READY, id: 원본 report.generated eventId",
+  "x-source": [
+    "Confluence 3-2 문서 2-3",
+    "backend NotificationDispatcher.ReportReadyData"
+  ],
+  "type": "object",
+  "required": [
+    "sessionId",
+    "reportId",
+    "totalScore"
+  ],
+  "properties": {
+    "sessionId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "reportId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "totalScore": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    }
+  },
+  "additionalProperties": false
+}

@@ -24,7 +24,8 @@ public record ErrorResponse(
         String traceId,
         List<FieldError> fieldErrors) {
 
-    public record FieldError(String field, String reason) {}
+    /** @param message 사용자에게 보여줄 검증 실패 문구 (설계 문서 3-2의 1-3) */
+    public record FieldError(String field, String message) {}
 
     public static ErrorResponse of(ErrorCode errorCode, String path) {
         return of(errorCode, errorCode.getMessage(), path, null);

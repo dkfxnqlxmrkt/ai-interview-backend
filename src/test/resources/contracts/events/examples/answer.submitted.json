@@ -1,0 +1,16 @@
+{
+  "eventId": "550e8400-e29b-41d4-a716-446655440000",
+  "traceId": "9f8e7d6c5b4a3210",
+  "eventType": "ANSWER_SUBMITTED",
+  "occurredAt": "2026-12-03T11:30:00.123+09:00",
+  "payload": {
+    "sessionId": 1024,
+    "userId": 42,
+    "qaLogId": 5012,
+    "step": 2,
+    "occupation": "ICT",
+    "experience": "EXPERIENCED",
+    "questionText": "대용량 메시지 큐 병목 해결 경험을 말씀해 주세요.",
+    "answerText": "ActiveMQ Consumer 장애 시 ACK 제어와 DLQ 분리로 유실을 막았습니다."
+  }
+}

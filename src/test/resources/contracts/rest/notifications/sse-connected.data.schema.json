@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.ai-interview/rest/notifications/sse-connected.data.schema.json",
+  "title": "SSE CONNECTED data",
+  "description": "GET /api/v1/notifications/subscribe 연결 직후 event: CONNECTED, data: {}",
+  "x-source": [
+    "Confluence 3-2 문서 2-3",
+    "backend SseEmitterRegistry"
+  ],
+  "type": "object",
+  "maxProperties": 0
+}

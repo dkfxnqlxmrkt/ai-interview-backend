@@ -1,0 +1,13 @@
+{
+  "eventId": "660e8400-e29b-41d4-a716-446655440001",
+  "traceId": "9f8e7d6c5b4a3210",
+  "eventType": "INTERVIEW_COMPLETED",
+  "occurredAt": "2026-12-03T11:40:00.000+09:00",
+  "payload": {
+    "sessionId": 1024,
+    "userId": 42,
+    "occupation": "ICT",
+    "experience": "EXPERIENCED",
+    "totalQuestions": 5
+  }
+}

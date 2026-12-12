@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.ai-interview/rest/auth/signup.response.schema.json",
+  "title": "회원가입 응답 201",
+  "description": "POST /api/v1/auth/signup",
+  "x-source": [
+    "Confluence 3-2 문서 1장",
+    "backend AuthController.SignupResponse"
+  ],
+  "type": "object",
+  "required": [
+    "userId"
+  ],
+  "properties": {
+    "userId": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "additionalProperties": false
+}

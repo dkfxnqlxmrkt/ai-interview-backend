@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.ai-interview/ai-worker/error.response.schema.json",
+  "title": "AI Worker 오류 응답 (4xx·5xx)",
+  "description": "Core API는 본문을 해석하지 않고 상태 코드로만 처리한다(4xx·5xx → 503 AI_WORKER_UNAVAILABLE). 본문은 로그 추적용. HTTP: INVALID_INPUT 422, KNOWLEDGE_NOT_FOUND·DEADLINE_EXCEEDED 503, INTERNAL_ERROR 500.",
+  "x-source": [
+    "Confluence 3-2 문서 3장 3-3",
+    "worker app/api/errors.py (backend는 본문을 읽지 않음)"
+  ],
+  "type": "object",
+  "required": [
+    "code",
+    "message",
+    "traceId"
+  ],
+  "properties": {
+    "code": {
+      "type": "string",
+      "enum": [
+        "INVALID_INPUT",
+        "KNOWLEDGE_NOT_FOUND",
+        "DEADLINE_EXCEEDED",
+        "INTERNAL_ERROR"
+      ]
+    },
+    "message": {
+      "type": "string"
+    },
+    "traceId": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false
+}
