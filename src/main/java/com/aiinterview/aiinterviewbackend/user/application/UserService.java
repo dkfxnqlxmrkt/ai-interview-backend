@@ -1,5 +1,6 @@
 package com.aiinterview.aiinterviewbackend.user.application;
 
+import com.aiinterview.aiinterviewbackend.auth.domain.UserOAuthConnectionRepository;
 import com.aiinterview.aiinterviewbackend.global.error.BusinessException;
 import com.aiinterview.aiinterviewbackend.global.error.ErrorCode;
 import com.aiinterview.aiinterviewbackend.user.domain.User;
@@ -14,19 +15,32 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final UserOAuthConnectionRepository connectionRepository;
 
     @Transactional(readOnly = true)
-    public User getUser(Long userId) {
-        return userRepository.findById(userId).orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+    public UserProfile getProfile(Long userId) {
+        return toProfile(getUser(userId));
     }
 
     @Transactional
-    public User updateProfile(Long userId, String name, String phoneNumber, LocalDate birthDate, String gender) {
+    public UserProfile updateProfile(Long userId, String name, String phoneNumber, LocalDate birthDate, String gender) {
         User user = getUser(userId);
         if (phoneNumber != null && userRepository.existsByPhoneNumberAndIdNot(phoneNumber, userId)) {
             throw new BusinessException(ErrorCode.DUPLICATE_PHONE_NUMBER);
         }
         user.updateProfile(name, phoneNumber, birthDate, gender);
-        return user;
+        return toProfile(user);
+    }
+
+    private User getUser(Long userId) {
+        return userRepository.findById(userId).orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+    }
+
+    private UserProfile toProfile(User user) {
+        return new UserProfile(
+                user,
+                connectionRepository.findAllWithProviderByUserId(user.getId()).stream()
+                        .map(UserProfile.OAuthConnection::from)
+                        .toList());
     }
 }
