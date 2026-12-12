@@ -1,5 +1,6 @@
 package com.aiinterview.aiinterviewbackend.user.api;
 
+import com.aiinterview.aiinterviewbackend.user.application.UserProfile;
 import com.aiinterview.aiinterviewbackend.user.application.UserService;
 import com.aiinterview.aiinterviewbackend.user.domain.User;
 import jakarta.validation.Valid;
@@ -8,6 +9,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -26,15 +28,14 @@ public class UserController {
 
     @GetMapping
     public UserResponse getMe(@AuthenticationPrincipal Jwt jwt) {
-        return UserResponse.from(userService.getUser(userId(jwt)));
+        return UserResponse.from(userService.getProfile(userId(jwt)));
     }
 
     /** 전달한 항목만 수정한다. (null인 항목은 유지) */
     @PatchMapping
     public UserResponse updateMe(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody UpdateRequest request) {
-        User user = userService.updateProfile(
-                userId(jwt), request.name(), request.phoneNumber(), request.birthDate(), request.gender());
-        return UserResponse.from(user);
+        return UserResponse.from(userService.updateProfile(
+                userId(jwt), request.name(), request.phoneNumber(), request.birthDate(), request.gender()));
     }
 
     private Long userId(Jwt jwt) {
@@ -50,6 +51,7 @@ public class UserController {
             @Past LocalDate birthDate,
             @Size(max = 10) String gender) {}
 
+    /** @param oauthConnections 소셜 연동 목록. 연동일 오름차순, 없으면 빈 배열 */
     public record UserResponse(
             Long userId,
             String name,
@@ -58,9 +60,11 @@ public class UserController {
             LocalDate birthDate,
             String gender,
             String role,
-            LocalDateTime createdAt) {
+            LocalDateTime createdAt,
+            List<UserProfile.OAuthConnection> oauthConnections) {
 
-        static UserResponse from(User user) {
+        static UserResponse from(UserProfile profile) {
+            User user = profile.user();
             return new UserResponse(
                     user.getId(),
                     user.getName(),
@@ -69,7 +73,8 @@ public class UserController {
                     user.getBirthDate(),
                     user.getGender(),
                     user.getRole().name(),
-                    user.getCreatedAt());
+                    user.getCreatedAt(),
+                    profile.oauthConnections());
         }
     }
 }
