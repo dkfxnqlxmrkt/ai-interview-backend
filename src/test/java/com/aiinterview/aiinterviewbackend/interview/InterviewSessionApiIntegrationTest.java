@@ -115,7 +115,9 @@ class InterviewSessionApiIntegrationTest {
         createSession(Map.of("occupation", "ICT"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-                .andExpect(jsonPath("$.fieldErrors[0].field").value("experience"));
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("experience"))
+                .andExpect(jsonPath("$.fieldErrors[0].message").isNotEmpty())
+                .andExpect(jsonPath("$.fieldErrors[0].reason").doesNotExist());
     }
 
     @Test
