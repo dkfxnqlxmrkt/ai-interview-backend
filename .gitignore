@@ -43,3 +43,4 @@ CLAUDE.local.md
 ### Env ###
 .env
 .env.*
+graphify-out/
