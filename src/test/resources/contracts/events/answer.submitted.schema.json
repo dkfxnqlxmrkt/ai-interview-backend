@@ -26,6 +26,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 64,
+      "pattern": "^[A-Za-z0-9-]{1,64}$",
       "description": "헤더 X-Trace-Id와 같은 값"
     },
     "eventType": {
