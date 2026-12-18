@@ -21,7 +21,7 @@
       "type": "string",
       "format": "date-time",
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})$",
-      "description": "오프셋을 포함한 ISO-8601"
+      "description": "오프셋을 포함한 ISO-8601. backend는 +09:00(Asia/Seoul)"
     },
     "status": {
       "type": "integer",

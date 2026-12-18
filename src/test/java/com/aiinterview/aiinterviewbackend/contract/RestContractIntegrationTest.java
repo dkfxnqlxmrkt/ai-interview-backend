@@ -212,6 +212,8 @@ class RestContractIntegrationTest {
                 status().isBadRequest(),
                 Contracts.REST_ERROR);
         assertThat(error.get("fieldErrors")).isNotEmpty();
+        // JVM 기본 시간대(CI는 UTC)와 무관하게 Asia/Seoul 오프셋 (3-2 문서 1-3)
+        assertThat(error.get("timestamp").asString()).endsWith("+09:00");
     }
 
     @Test
