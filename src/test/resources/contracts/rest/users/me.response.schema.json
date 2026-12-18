@@ -48,11 +48,12 @@
       "description": "YYYY-MM-DD, 입력하지 않았으면 null"
     },
     "gender": {
-      "type": [
-        "string",
-        "null"
+      "enum": [
+        "M",
+        "F",
+        null
       ],
-      "maxLength": 10
+      "description": "M 또는 F, 입력하지 않았거나 삭제했으면 null"
     },
     "role": {
       "type": "string",
