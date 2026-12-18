@@ -10,6 +10,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -58,19 +59,23 @@ public class User {
         return new User(name, email);
     }
 
-    /** null인 항목은 변경하지 않는다. */
-    public void updateProfile(String name, String phoneNumber, LocalDate birthDate, String gender) {
+    /** 각 항목은 null이면 유지, Optional.empty()면 삭제(name 제외), 값이 있으면 변경한다. */
+    public void updateProfile(
+            Optional<String> name,
+            Optional<String> phoneNumber,
+            Optional<LocalDate> birthDate,
+            Optional<String> gender) {
         if (name != null) {
-            this.name = name;
+            this.name = name.orElseThrow();
         }
         if (phoneNumber != null) {
-            this.phoneNumber = phoneNumber;
+            this.phoneNumber = phoneNumber.orElse(null);
         }
         if (birthDate != null) {
-            this.birthDate = birthDate;
+            this.birthDate = birthDate.orElse(null);
         }
         if (gender != null) {
-            this.gender = gender;
+            this.gender = gender.orElse(null);
         }
     }
 }

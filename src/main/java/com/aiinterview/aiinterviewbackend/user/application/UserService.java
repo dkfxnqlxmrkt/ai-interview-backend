@@ -6,6 +6,7 @@ import com.aiinterview.aiinterviewbackend.global.error.ErrorCode;
 import com.aiinterview.aiinterviewbackend.user.domain.User;
 import com.aiinterview.aiinterviewbackend.user.domain.UserRepository;
 import java.time.LocalDate;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,10 +23,18 @@ public class UserService {
         return toProfile(getUser(userId));
     }
 
+    /** 각 항목은 null이면 유지, Optional.empty()면 삭제, 값이 있으면 변경한다. (JSON Merge Patch) */
     @Transactional
-    public UserProfile updateProfile(Long userId, String name, String phoneNumber, LocalDate birthDate, String gender) {
+    public UserProfile updateProfile(
+            Long userId,
+            Optional<String> name,
+            Optional<String> phoneNumber,
+            Optional<LocalDate> birthDate,
+            Optional<String> gender) {
         User user = getUser(userId);
-        if (phoneNumber != null && userRepository.existsByPhoneNumberAndIdNot(phoneNumber, userId)) {
+        if (phoneNumber != null
+                && phoneNumber.isPresent()
+                && userRepository.existsByPhoneNumberAndIdNot(phoneNumber.get(), userId)) {
             throw new BusinessException(ErrorCode.DUPLICATE_PHONE_NUMBER);
         }
         user.updateProfile(name, phoneNumber, birthDate, gender);
