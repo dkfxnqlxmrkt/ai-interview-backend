@@ -2,11 +2,6 @@ spring:
   application:
     name: ai-interview-backend
 
-  # PATCH JSON Merge Patch(AIS-66): 요청에 없는 Optional 필드는 null(변경 없음), JSON null은 Optional.empty()(삭제)로 읽는다.
-  jackson:
-    deserialization:
-      use-null-for-missing-reference-values: true
-
   # DB 주소는 infra .env·AI Worker와 같은 키(DB_HOST·DB_PORT·DB_NAME·DB_USER·DB_PASSWORD)로 받는다.
   # 기본값은 로컬 infra compose(localhost:5432). 컨테이너·k3s에서는 DB_HOST 등을 환경변수로 넣는다.
   datasource:

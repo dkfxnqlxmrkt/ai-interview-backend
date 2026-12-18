@@ -45,14 +45,64 @@ public class UserController {
     }
 
     /**
-     * 필드가 없으면 Optional 자체가 null(변경 없음), JSON null이면 Optional.empty()(삭제)다. 안쪽 값 검증은 Optional이
-     * 비어 있으면 null로 검사하므로 name만 @NotNull로 삭제를 막는다.
+     * 내 정보 수정 요청. JSON Merge Patch(RFC 7396) 의미를 따른다. (Confluence 3-2 문서 1-5)
+     *
+     * <p>필드마다 세 상태다. Jackson은 요청에 있는 필드의 세터만 부르므로 세터가 그 차이를 만든다.
+     *
+     * <ul>
+     *   <li>{@code null}: 요청에 없음(세터가 불리지 않음) → 유지
+     *   <li>{@code Optional.empty()}: JSON {@code null}을 보냄 → 삭제. {@code name}은 필수라 {@code @NotNull}로 400
+     *   <li>{@code Optional.of(값)}: 그 값으로 변경
+     * </ul>
+     *
+     * <p>제약은 Optional 안의 값에 걸리고, 비어 있으면 null로 검사한다. 오류의 field는 필드 이름(예: name) 그대로다.
      */
-    public record UpdateRequest(
-            Optional<@NotNull @Size(min = 1, max = 100) String> name,
-            Optional<@Pattern(regexp = "^[0-9-]{9,20}$", message = "숫자와 -로 9~20자여야 합니다.") String> phoneNumber,
-            Optional<@Past LocalDate> birthDate,
-            Optional<@Pattern(regexp = "^[MF]$", message = "M 또는 F여야 합니다.") String> gender) {}
+    public static class UpdateRequest {
+
+        private Optional<@NotNull @Size(min = 1, max = 100) String> name;
+
+        private Optional<@Pattern(regexp = "^[0-9-]{9,20}$", message = "숫자와 -로 9~20자여야 합니다.") String> phoneNumber;
+
+        private Optional<@Past LocalDate> birthDate;
+
+        private Optional<@Pattern(regexp = "^[MF]$", message = "M 또는 F여야 합니다.") String> gender;
+
+        public void setName(String name) {
+            this.name = Optional.ofNullable(name);
+        }
+
+        public void setPhoneNumber(String phoneNumber) {
+            this.phoneNumber = Optional.ofNullable(phoneNumber);
+        }
+
+        public void setBirthDate(LocalDate birthDate) {
+            this.birthDate = Optional.ofNullable(birthDate);
+        }
+
+        public void setGender(String gender) {
+            this.gender = Optional.ofNullable(gender);
+        }
+
+        /** null=유지, 값=변경 (empty는 검증에서 400) */
+        public Optional<String> name() {
+            return name;
+        }
+
+        /** null=유지, Optional.empty()=삭제, 값=변경 */
+        public Optional<String> phoneNumber() {
+            return phoneNumber;
+        }
+
+        /** null=유지, Optional.empty()=삭제, 값=변경 */
+        public Optional<LocalDate> birthDate() {
+            return birthDate;
+        }
+
+        /** null=유지, Optional.empty()=삭제, 값=변경 */
+        public Optional<String> gender() {
+            return gender;
+        }
+    }
 
     /** @param oauthConnections 소셜 연동 목록. 연동일 오름차순, 없으면 빈 배열 */
     public record UserResponse(
