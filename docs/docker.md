@@ -1,6 +1,6 @@
 # 컨테이너 이미지 빌드·실행
 
-`Dockerfile`(레포 루트)로 Core API 이미지를 만든다(AIS-44). k3s 배포(AIS-27)·CI 이미지 빌드(AIS-29)가 이 이미지를 쓴다.
+`Dockerfile`(레포 루트)로 Core API 이미지를 만든다(AIS-44). k3s 배포(AIS-27)와 CI 이미지 빌드(`develop`은 AIS-73, 운영은 AIS-29)가 이 `Dockerfile`을 쓴다.
 
 ## 구성
 
@@ -20,6 +20,24 @@
 ```bash
 docker build -t ai-interview-backend:local .
 ```
+
+## CI 이미지와 로컬 k3d 자동 배포
+
+`develop`에 병합하면 사람 손 없이 로컬 k3d까지 반영된다(AIS-73).
+
+1. `develop` push → CI(`.github/workflows/ci.yml`)의 `test` 통과 → `image` job이 linux/amd64 이미지를 빌드한다. PR에서는 `image` job을 건너뛴다.
+2. 같은 이미지를 `ghcr.io/dkfxnqlxmrkt/ai-interview-backend`에 태그 2개로 올린다.
+   - `develop`: 최신 `develop` 이미지. 배포가 추적하는 태그
+   - `develop-<git sha>`: 어느 커밋의 이미지인지 찾거나 특정 커밋으로 고정할 때 쓰는 태그
+3. 로컬 k3d의 ArgoCD Image Updater가 `develop` 태그의 digest 변경을 보고 새 이미지를 배포한다. `org.opencontainers.image.revision` 라벨(커밋 sha)이 커밋마다 달라 코드가 같아도 digest가 바뀐다.
+
+공개 패키지라 로그인 없이 받을 수 있다.
+
+```bash
+docker pull ghcr.io/dkfxnqlxmrkt/ai-interview-backend:develop
+```
+
+클러스터 설치, 배포 확인, 되돌리기는 `ai-interview-gitops`의 `docs/deploy.md`를 따른다. 운영 이미지와 배포는 AIS-29에서 다룬다.
 
 ## 환경변수
 
