@@ -35,6 +35,7 @@ AI 면접 시스템의 Spring Boot 백엔드 레포지토리. 멀티레포 구�
 - `.github/workflows/ci.yml`: `develop` 대상 PR과 `develop` push마다 JDK 25(temurin, Gradle 캐시)로 `./gradlew build`(spotlessCheck + 테스트)를 돌린다. Testcontainers는 러너의 Docker를 쓴다. 실패하면 `build/reports/tests`를 artifact `test-reports`로 올린다.
 - 체크 이름은 `test`이고 `develop` 브랜치 보호의 필수 체크다. 실패하면 PR을 병합할 수 없다. 필수 체크이므로 워크플로에 `paths` 필터를 걸지 않는다(문서만 바뀐 PR에서 체크가 안 돌면 병합이 막힌다).
 - job 이름을 바꾸면 브랜치 보호의 필수 체크 이름도 같이 바꾼다.
+- `develop` push에서는 `test` 통과 뒤 `image` job이 `ghcr.io/dkfxnqlxmrkt/ai-interview-backend`에 같은 이미지를 `develop-<git sha>`·`develop` 태그로 올린다(PR에서는 건너뜀). 로컬 k3d 배포가 `develop` 태그의 digest를 추적한다.
 
 ## 로컬 실행
 
