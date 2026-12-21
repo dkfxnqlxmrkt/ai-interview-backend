@@ -3,6 +3,8 @@
   "occupation": "ICT",
   "experience": "EXPERIENCED",
   "status": "COMPLETED",
+  "maxQuestions": 5,
+  "answerRemainingSec": null,
   "createdAt": "2026-12-03T11:20:00",
   "finishedAt": "2026-12-03T11:40:00",
   "completedAt": "2026-12-03T11:40:08",

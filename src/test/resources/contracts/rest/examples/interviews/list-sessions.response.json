@@ -29,10 +29,20 @@
       "questionCount": 5,
       "createdAt": "2026-12-03T11:20:00",
       "completedAt": "2026-12-03T11:40:08"
+    },
+    {
+      "sessionId": 1023,
+      "occupation": "ICT",
+      "experience": "NEW",
+      "status": "ABANDONED",
+      "totalScore": null,
+      "questionCount": 2,
+      "createdAt": "2026-12-02T10:00:00",
+      "completedAt": null
     }
   ],
   "page": 0,
   "size": 20,
-  "totalElements": 3,
+  "totalElements": 4,
   "totalPages": 1
 }

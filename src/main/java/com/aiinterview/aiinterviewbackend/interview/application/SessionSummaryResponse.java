@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 /**
  * 세션 목록 항목 (설계 문서 3-2의 2-2).
  *
+ * @param status 이어하기 제한이 지난 {@code IN_PROGRESS} 세션은 {@code ABANDONED}
  * @param totalScore 리포트가 없으면 null
  * @param questionCount 출제된 문항 수. 미답변으로 종료된 {@code SKIPPED} 문항도 센다.
  */
@@ -23,12 +24,12 @@ public record SessionSummaryResponse(
         LocalDateTime createdAt,
         LocalDateTime completedAt) {
 
-    static SessionSummaryResponse from(SessionSummary summary) {
+    static SessionSummaryResponse of(SessionSummary summary, SessionStatus status) {
         return new SessionSummaryResponse(
                 summary.sessionId(),
                 summary.occupation(),
                 summary.experience(),
-                summary.status(),
+                status,
                 summary.totalScore(),
                 summary.questionCount(),
                 summary.createdAt(),

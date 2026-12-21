@@ -13,6 +13,8 @@
     "occupation",
     "experience",
     "status",
+    "maxQuestions",
+    "answerRemainingSec",
     "createdAt",
     "finishedAt",
     "completedAt",
@@ -49,8 +51,23 @@
         "ANALYZING",
         "COMPLETED",
         "FAILED",
-        "NO_ANSWER"
-      ]
+        "NO_ANSWER",
+        "ABANDONED"
+      ],
+      "description": "ABANDONED(중단됨)는 시작한 지 app.interview.resume-limit(기본 24h)이 지난 IN_PROGRESS 세션의 계산 값(DB에는 저장하지 않음)"
+    },
+    "maxQuestions": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "세션당 최대 문항 수. 모든 상태에서 내려준다"
+    },
+    "answerRemainingSec": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "현재 문항(마지막 문항이며 answerText가 null)의 남은 답변 시간(초). 시간이 끝났으면 0, status가 IN_PROGRESS가 아니거나 마지막 문항에 답변했으면 null"
     },
     "createdAt": {
       "type": "string",

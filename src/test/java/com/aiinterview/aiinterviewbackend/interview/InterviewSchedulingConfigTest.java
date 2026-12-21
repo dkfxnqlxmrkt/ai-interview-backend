@@ -30,7 +30,12 @@ class InterviewSchedulingConfigTest {
             .withBean(
                     InterviewProperties.class,
                     () -> new InterviewProperties(
-                            5, Duration.ofMinutes(1), Duration.ofMinutes(10), Duration.ofMillis(50)));
+                            5,
+                            Duration.ofHours(24),
+                            Duration.ofSeconds(90),
+                            Duration.ofMinutes(1),
+                            Duration.ofMinutes(10),
+                            Duration.ofMillis(50)));
 
     @Test
     void 스케줄링이_켜져_있으면_실행마다_새_traceId로_주기적으로_정리한다() {

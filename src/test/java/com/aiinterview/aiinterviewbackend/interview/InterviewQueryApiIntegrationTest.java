@@ -10,6 +10,7 @@ import com.aiinterview.aiinterviewbackend.support.IntegrationTest;
 import com.aiinterview.aiinterviewbackend.support.TestUsers;
 import com.aiinterview.aiinterviewbackend.support.TestUsers.TestUser;
 import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -51,7 +52,11 @@ class InterviewQueryApiIntegrationTest {
         insertQaLog(older, 1, "답변", "COMPLETED", "80.00", "피드백", null);
         insertQaLog(older, 2, null, "SKIPPED", null, null, null);
         insertReport(older);
-        long newer = insertSession(user, "IN_PROGRESS", "2026-12-02 09:00:05", null);
+        // 24시간이 지나면 ABANDONED로 응답하므로 최근 시각을 쓴다.
+        LocalDateTime newerCreatedAt =
+                LocalDateTime.now().minusHours(1).withSecond(5).withNano(0);
+        long newer = insertSession(
+                user, "IN_PROGRESS", Timestamp.valueOf(newerCreatedAt).toString(), null);
         insertQaLog(newer, 1, null, "PENDING", null, null, null);
 
         fetch(SESSIONS)
@@ -60,7 +65,7 @@ class InterviewQueryApiIntegrationTest {
                 .andExpect(jsonPath("$.content[0].status").value("IN_PROGRESS"))
                 .andExpect(jsonPath("$.content[0].totalScore").value(nullValue()))
                 .andExpect(jsonPath("$.content[0].questionCount").value(1))
-                .andExpect(jsonPath("$.content[0].createdAt").value("2026-12-02T09:00:05"))
+                .andExpect(jsonPath("$.content[0].createdAt").value(newerCreatedAt.toString()))
                 .andExpect(jsonPath("$.content[0].completedAt").value(nullValue()))
                 .andExpect(jsonPath("$.content[1].occupation").value("ICT"))
                 .andExpect(jsonPath("$.content[1].experience").value("EXPERIENCED"))

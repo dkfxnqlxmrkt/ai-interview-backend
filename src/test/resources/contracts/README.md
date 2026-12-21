@@ -49,7 +49,7 @@ contracts/
 
 - **추가 필드 금지:** 모든 객체가 `additionalProperties: false`다. 필드를 추가하는 것도 계약 변경이다(아래 순서로 바꾼다).
 - **필수:** 키는 모두 `required`다. 값이 없을 수 있는 필드는 키를 빼지 않고 `null`로 보낸다(`["string", "null"]` 등). 예외: 공통 오류의 `fieldErrors`는 `INVALID_INPUT`일 때만 키가 있다.
-- **enum:** `occupation`(BM·SM·PS·RND·ICT·ARD·MM), `experience`(NEW·EXPERIENCED), `questionType`(MAIN·FOLLOW_UP), 세션 `status`(IN_PROGRESS·ANALYZING·COMPLETED·FAILED·NO_ANSWER. `NO_ANSWER`는 내용이 있는 답변 없이 종료된 최종 상태이고, 세션 생성 응답에는 나오지 않아 `create-session`에는 없다), `analysisStatus`(PENDING·ANALYZING·COMPLETED·FAILED·SKIPPED), `report.generated` `status`(COMPLETED·FAILED), 오류 `code`.
+- **enum:** `occupation`(BM·SM·PS·RND·ICT·ARD·MM), `experience`(NEW·EXPERIENCED), `questionType`(MAIN·FOLLOW_UP), 세션 `status`(IN_PROGRESS·ANALYZING·COMPLETED·FAILED·NO_ANSWER·ABANDONED. `NO_ANSWER`는 내용이 있는 답변 없이 종료된 최종 상태, `ABANDONED`는 시작한 지 24시간이 지난 `IN_PROGRESS` 세션을 조회 시점에 계산한 값(DB에는 저장하지 않음)이다. 둘 다 세션 생성 응답에는 나오지 않아 `create-session`에는 없다), `analysisStatus`(PENDING·ANALYZING·COMPLETED·FAILED·SKIPPED), `report.generated` `status`(COMPLETED·FAILED), 오류 `code`.
 - **시각:** Kafka `occurredAt`·오류 `timestamp`는 오프셋을 포함한 ISO-8601(`2026-12-03T11:30:00.123+09:00`, `Z`도 허용)이고 오프셋이 없으면 위반이다. REST의 `createdAt` 등은 오프셋 없는 LocalDateTime(`2026-12-03T11:20:00`, 소수 초 선택)이다. 날짜는 `YYYY-MM-DD`.
 - `format`(`uuid`, `date-time`)과 같은 내용을 `pattern`으로도 적었다. 검증기가 `format`을 검사하지 않아도 같은 결과가 나온다.
 - 조건부 규칙: `report.generated`는 `COMPLETED`면 `reportId`·`totalScore`가 값, `FAILED`면 둘 다 `null`이다. 오류 응답에 `fieldErrors`가 있으면 `code`는 `INVALID_INPUT`이다.

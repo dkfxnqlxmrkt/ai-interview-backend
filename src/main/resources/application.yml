@@ -79,8 +79,12 @@ app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS}
   interview:
-    # 세션당 최대 문항 수. 프론트엔드는 세션 생성 응답의 maxQuestions를 사용하므로 이 값만 바꾸면 된다.
+    # 세션당 최대 문항 수. 프론트엔드는 세션 생성·상세 응답의 maxQuestions를 사용하므로 이 값만 바꾸면 된다.
     max-questions: 5
+    # 면접을 시작한 시각부터 이 시간이 지난 IN_PROGRESS 세션은 ABANDONED(중단됨)로 응답하고 답변·다음 질문·종료를 거절한다. DB 상태는 바꾸지 않는다.
+    resume-limit: 24h
+    # 문항별 답변 시간. 문항을 낸 시각부터 재서 세션 상세의 answerRemainingSec로 내려준다. 지난 답변도 거절하지 않는다.
+    answer-time-limit: 90s
     # 분석 중(ANALYZING)인 세션에 종료를 다시 요청했을 때, 종료 시각부터 이 시간이 지나야 분석 요청 이벤트를 재발행한다.
     reanalysis-interval: 1m
     # ANALYZING 상태로 finished_at부터 이 시간이 지나면 FAILED로 바꾸고 SSE REPORT_FAILED를 보낸다 (설계 문서 3-3의 4-4).
