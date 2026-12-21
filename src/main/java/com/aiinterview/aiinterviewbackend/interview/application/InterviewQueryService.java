@@ -9,6 +9,7 @@ import com.aiinterview.aiinterviewbackend.interview.domain.InterviewReport;
 import com.aiinterview.aiinterviewbackend.interview.domain.InterviewReportRepository;
 import com.aiinterview.aiinterviewbackend.interview.domain.InterviewSession;
 import com.aiinterview.aiinterviewbackend.interview.domain.InterviewSessionRepository;
+import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -25,17 +26,20 @@ public class InterviewQueryService {
     private final InterviewSessionRepository sessionRepository;
     private final InterviewQaLogRepository qaLogRepository;
     private final InterviewReportRepository reportRepository;
+    private final InterviewProperties properties;
 
     /** 내 세션 목록. 생성일 내림차순. */
     public PageResponse<SessionSummaryResponse> getSessions(Long userId, int page, int size) {
+        LocalDateTime now = LocalDateTime.now();
         return PageResponse.of(
                 sessionRepository.findSummariesByUserId(userId, PageRequest.of(page, size)),
-                SessionSummaryResponse::from);
+                summary -> SessionSummaryResponse.of(summary, summary.statusAt(now, properties.resumeLimit())));
     }
 
     public SessionDetailResponse getSession(Long userId, Long sessionId) {
         InterviewSession session = findSession(userId, sessionId);
-        return SessionDetailResponse.of(session, qaLogRepository.findBySessionIdOrderByStepAsc(sessionId));
+        return SessionDetailResponse.of(
+                session, qaLogRepository.findBySessionIdOrderByStepAsc(sessionId), properties, LocalDateTime.now());
     }
 
     /** 리포트 행이 없으면 상태와 관계없이 409 REPORT_NOT_READY. */

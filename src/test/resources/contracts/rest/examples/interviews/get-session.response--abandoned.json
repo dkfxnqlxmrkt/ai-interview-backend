@@ -1,0 +1,35 @@
+{
+  "sessionId": 1023,
+  "occupation": "ICT",
+  "experience": "NEW",
+  "status": "ABANDONED",
+  "maxQuestions": 5,
+  "answerRemainingSec": null,
+  "createdAt": "2026-12-02T10:00:00",
+  "finishedAt": null,
+  "completedAt": null,
+  "qaLogs": [
+    {
+      "qaLogId": 5001,
+      "step": 1,
+      "questionType": "MAIN",
+      "questionText": "지원한 직무에 관심을 갖게 된 계기를 말씀해 주세요.",
+      "answerText": "학교 프로젝트에서 서버를 운영한 경험이 계기였습니다.",
+      "answerTimeSec": 55,
+      "analysisStatus": "COMPLETED",
+      "score": null,
+      "aiFeedback": null
+    },
+    {
+      "qaLogId": 5002,
+      "step": 2,
+      "questionType": "MAIN",
+      "questionText": "최근에 해결한 기술 문제를 말씀해 주세요.",
+      "answerText": null,
+      "answerTimeSec": 0,
+      "analysisStatus": "PENDING",
+      "score": null,
+      "aiFeedback": null
+    }
+  ]
+}

@@ -70,8 +70,9 @@ public class InterviewSession {
         return new InterviewSession(userId, occupation, experience);
     }
 
-    public boolean isInProgress() {
-        return status == SessionStatus.IN_PROGRESS;
+    /** {@code now} 시점의 상태. 이어하기 제한이 지난 {@code IN_PROGRESS}는 {@code ABANDONED}다. */
+    public SessionStatus statusAt(LocalDateTime now, Duration resumeLimit) {
+        return status.at(now, createdAt, resumeLimit);
     }
 
     /** {@code IN_PROGRESS} 또는 {@code FAILED}에서 분석을 (다시) 요청한다. {@code finished_at}을 {@code now}로 기록한다. */

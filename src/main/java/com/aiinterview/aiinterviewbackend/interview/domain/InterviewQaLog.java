@@ -9,6 +9,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -94,6 +95,12 @@ public class InterviewQaLog {
 
     public boolean isAnswered() {
         return answerText != null;
+    }
+
+    /** 출제 시각부터 잰 남은 답변 시간(초). 1초 미만은 올려서, 시간이 실제로 끝났을 때만 0이 된다. */
+    public int answerRemainingSec(LocalDateTime now, Duration answerTimeLimit) {
+        Duration remaining = Duration.between(now, createdAt.plus(answerTimeLimit));
+        return Math.clamp(remaining.plusNanos(999_999_999).toSeconds(), 0, (int) answerTimeLimit.toSeconds());
     }
 
     /** 공백 기준 단어 수. 공백만 있거나 null이면 0 */

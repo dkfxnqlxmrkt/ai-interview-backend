@@ -13,6 +13,7 @@ import com.aiinterview.aiinterviewbackend.interview.domain.InterviewQaLogReposit
 import com.aiinterview.aiinterviewbackend.interview.domain.InterviewSession;
 import com.aiinterview.aiinterviewbackend.interview.domain.InterviewSessionRepository;
 import com.aiinterview.aiinterviewbackend.interview.domain.Occupation;
+import com.aiinterview.aiinterviewbackend.interview.domain.SessionStatus;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -36,6 +37,7 @@ public class InterviewTxService {
     private final InterviewSessionRepository sessionRepository;
     private final InterviewQaLogRepository qaLogRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final InterviewProperties properties;
 
     @Transactional
     public SessionCreatedResponse createSession(
@@ -89,9 +91,7 @@ public class InterviewTxService {
         InterviewSession session = sessionRepository
                 .findByIdAndUserIdForUpdate(sessionId, userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
-        if (!session.isInProgress()) {
-            throw new BusinessException(ErrorCode.INVALID_SESSION_STATUS);
-        }
+        requireInProgress(session);
         InterviewQaLog qaLog = qaLogRepository
                 .findByIdAndSessionId(qaLogId, sessionId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.QA_LOG_NOT_FOUND));
@@ -119,7 +119,7 @@ public class InterviewTxService {
      *       {@code NO_ANSWER}로 끝내고 발행하지 않는다
      *   <li>{@code FAILED}: {@code ANALYZING}으로 전환하고 {@code finished_at}을 갱신한 뒤 재발행
      *   <li>{@code ANALYZING}: {@code finished_at}부터 {@code reanalysisInterval}이 지났을 때만 재발행 (상태는 그대로)
-     *   <li>{@code COMPLETED}·{@code NO_ANSWER}: 409
+     *   <li>{@code COMPLETED}·{@code NO_ANSWER}·{@code ABANDONED}(이어하기 제한이 지난 {@code IN_PROGRESS}): 409
      * </ul>
      *
      * <p>세션 행을 잠가 같은 세션의 답변 제출과 순서를 맞춘다. AI Worker의 상태 변경도 이 잠금이 풀린 뒤에 반영된다.
@@ -131,7 +131,7 @@ public class InterviewTxService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
         LocalDateTime now = LocalDateTime.now();
         int answeredCount = qaLogRepository.countBySessionIdAndAnswerTextIsNotNull(sessionId);
-        switch (session.getStatus()) {
+        switch (session.statusAt(now, properties.resumeLimit())) {
             case IN_PROGRESS -> {
                 qaLogRepository.skipUnanswered(sessionId);
                 if (qaLogRepository.existsBySessionIdAndAnswerWordCountGreaterThan(sessionId, 0)) {
@@ -150,7 +150,7 @@ public class InterviewTxService {
                     publishInterviewCompleted(session, answeredCount);
                 }
             }
-            case COMPLETED, NO_ANSWER -> throw new BusinessException(ErrorCode.INVALID_SESSION_STATUS);
+            case COMPLETED, NO_ANSWER, ABANDONED -> throw new BusinessException(ErrorCode.INVALID_SESSION_STATUS);
         }
         return SessionFinishedResponse.from(session);
     }
@@ -160,11 +160,16 @@ public class InterviewTxService {
                 session.getId(), session.getUserId(), session.getOccupation(), session.getExperience(), answeredCount));
     }
 
-    /** @return 다음 문항 번호 */
-    private int validateNextQuestion(InterviewSession session, List<InterviewQaLog> qaLogs, int maxQuestions) {
-        if (!session.isInProgress()) {
+    /** 이어하기 제한이 지난 세션({@code ABANDONED})도 거절한다. */
+    private void requireInProgress(InterviewSession session) {
+        if (session.statusAt(LocalDateTime.now(), properties.resumeLimit()) != SessionStatus.IN_PROGRESS) {
             throw new BusinessException(ErrorCode.INVALID_SESSION_STATUS);
         }
+    }
+
+    /** @return 다음 문항 번호 */
+    private int validateNextQuestion(InterviewSession session, List<InterviewQaLog> qaLogs, int maxQuestions) {
+        requireInProgress(session);
         if (qaLogs.size() >= maxQuestions) {
             throw new BusinessException(ErrorCode.QUESTION_LIMIT_REACHED);
         }

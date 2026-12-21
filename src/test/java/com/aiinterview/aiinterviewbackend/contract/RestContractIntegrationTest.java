@@ -224,6 +224,34 @@ class RestContractIntegrationTest {
         perform(authorized(get(session + "/report")), status().isConflict(), Contracts.REST_ERROR);
     }
 
+    @Test
+    void 이어할_수_있는_시간이_지난_면접_응답() throws Exception {
+        WireMockConfiguration.server()
+                .stubFor(WireMock.post(FIRST)
+                        .willReturn(okJson(Contracts.read("ai-worker/examples/questions-first.response.json"))));
+        JsonNode created = perform(
+                authorized(post(SESSIONS))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("occupation", "ICT", "experience", "EXPERIENCED"))),
+                status().isCreated(),
+                Contracts.REST_CREATE_SESSION);
+        long sessionId = created.get("sessionId").asLong();
+        String session = SESSIONS + "/" + sessionId;
+
+        JsonNode inProgress = perform(authorized(get(session)), status().isOk(), Contracts.REST_GET_SESSION);
+        assertThat(inProgress.get("answerRemainingSec").isInt()).isTrue();
+
+        jdbcTemplate.update(
+                "UPDATE interview_sessions SET created_at = created_at - INTERVAL '24 hours' WHERE idx = ?", sessionId);
+
+        JsonNode detail = perform(authorized(get(session)), status().isOk(), Contracts.REST_GET_SESSION);
+        assertThat(detail.get("status").asString()).isEqualTo("ABANDONED");
+        assertThat(detail.get("answerRemainingSec").isNull()).isTrue();
+        JsonNode list = perform(authorized(get(SESSIONS)), status().isOk(), Contracts.REST_LIST_SESSIONS);
+        assertThat(list.get("content").get(0).get("status").asString()).isEqualTo("ABANDONED");
+        perform(authorized(post(session + "/finish")), status().isConflict(), Contracts.REST_ERROR);
+    }
+
     // ---------- 공통 오류 ----------
 
     @Test

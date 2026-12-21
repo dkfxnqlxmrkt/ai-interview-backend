@@ -61,8 +61,10 @@
               "ANALYZING",
               "COMPLETED",
               "FAILED",
-              "NO_ANSWER"
-            ]
+              "NO_ANSWER",
+              "ABANDONED"
+            ],
+            "description": "ABANDONED(중단됨)는 시작한 지 app.interview.resume-limit(기본 24h)이 지난 IN_PROGRESS 세션의 계산 값(DB에는 저장하지 않음)"
           },
           "totalScore": {
             "type": [
