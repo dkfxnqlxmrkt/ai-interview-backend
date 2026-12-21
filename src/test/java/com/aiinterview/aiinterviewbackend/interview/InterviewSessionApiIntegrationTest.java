@@ -36,6 +36,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @IntegrationTest
@@ -89,7 +90,8 @@ class InterviewSessionApiIntegrationTest {
 
         aiWorker.verify(postRequestedFor(urlEqualTo(FIRST_QUESTION))
                 .withHeader("X-Trace-Id", equalTo("trace-create-1"))
-                .withRequestBody(equalToJson("{\"occupation\": \"ICT\", \"experience\": \"EXPERIENCED\"}")));
+                .withRequestBody(equalToJson(
+                        "{\"occupation\": \"ICT\", \"experience\": \"EXPERIENCED\", \"previousQuestions\": []}")));
         Map<String, Object> qaLog = jdbcTemplate.queryForMap(
                 "SELECT step, question_type, knowledge_idx, analysis_status, answer_text FROM interview_qa_logs"
                         + " WHERE session_idx = ?",
@@ -177,7 +179,8 @@ class InterviewSessionApiIntegrationTest {
                           "qaHistory": [
                             {"step": 1, "questionType": "MAIN", "questionText": "대용량 트래픽을 처리했던 경험을 말씀해 주세요.",
                              "answerText": "Kafka로 비동기 처리했습니다."}
-                          ]
+                          ],
+                          "previousQuestions": []
                         }
                         """.formatted(sessionId))));
         assertThat(qaLogCount(sessionId)).isEqualTo(2);
@@ -309,7 +312,81 @@ class InterviewSessionApiIntegrationTest {
         assertThat(step2Count).isEqualTo(1);
     }
 
+    // ---------- 지난 본질문 ----------
+
+    @Test
+    void 첫_질문_요청에_지난_본질문을_중복_없이_최근_순서로_보낸다() throws Exception {
+        insertPreviousQuestions();
+        stubFirstQuestion();
+
+        createSession(Map.of("occupation", "ICT", "experience", "EXPERIENCED")).andExpect(status().isCreated());
+
+        assertThat(sentPreviousQuestions(FIRST_QUESTION)).containsExactly("중복 질문", "최근 질문", "오래된 질문");
+    }
+
+    @Test
+    void 다음_질문_요청의_지난_본질문에는_현재_세션_문항을_넣지_않는다() throws Exception {
+        insertPreviousQuestions();
+        long sessionId = startSession();
+        answer(sessionId, 1, "답변");
+        stubNextQuestion();
+
+        nextQuestion(sessionId).andExpect(status().isOk());
+
+        assertThat(sentPreviousQuestions(NEXT_QUESTION)).containsExactly("중복 질문", "최근 질문", "오래된 질문");
+    }
+
     // ---------- helpers ----------
+
+    /** 보내야 할 질문은 "중복 질문"(2번 출제), "최근 질문", "오래된 질문"이고 나머지는 빠져야 한다. */
+    private void insertPreviousQuestions() throws Exception {
+        TestUser other = TestUsers.signupAndLogin(mockMvc, jsonMapper, jdbcTemplate);
+        // 삽입 순서(idx)와 출제 시각 순서를 다르게 해 시각 기준 정렬을 확인한다.
+        long latest = insertSession(user, "ICT", "EXPERIENCED", "NO_ANSWER");
+        insertQuestion(latest, 1, "MAIN", "중복 질문", 1);
+        insertQuestion(latest, 2, "FOLLOW_UP", "꼬리 질문", 1);
+        long middle = insertSession(user, "ICT", "EXPERIENCED", "IN_PROGRESS");
+        insertQuestion(middle, 1, "MAIN", "최근 질문", 2);
+        long oldest = insertSession(user, "ICT", "EXPERIENCED", "COMPLETED");
+        insertQuestion(oldest, 1, "MAIN", "중복 질문", 4);
+        insertQuestion(oldest, 2, "MAIN", "오래된 질문", 3);
+        insertQuestion(insertSession(user, "RND", "EXPERIENCED", "COMPLETED"), 1, "MAIN", "다른 직군 질문", 1);
+        insertQuestion(insertSession(user, "ICT", "NEW", "COMPLETED"), 1, "MAIN", "다른 경력 질문", 1);
+        insertQuestion(insertSession(other, "ICT", "EXPERIENCED", "COMPLETED"), 1, "MAIN", "다른 사용자 질문", 1);
+    }
+
+    private long insertSession(TestUser owner, String occupation, String experience, String status) {
+        return jdbcTemplate.queryForObject(
+                "INSERT INTO interview_sessions (user_idx, occupation, experience, status) VALUES (?, ?, ?, ?)"
+                        + " RETURNING idx",
+                Long.class,
+                owner.id(),
+                occupation,
+                experience,
+                status);
+    }
+
+    private void insertQuestion(long sessionId, int step, String type, String text, int daysAgo) {
+        jdbcTemplate.update(
+                "INSERT INTO interview_qa_logs (session_idx, step, question_type, question_text, created_at)"
+                        + " VALUES (?, ?, ?, ?, NOW() - make_interval(days => ?))",
+                sessionId,
+                step,
+                type,
+                text,
+                daysAgo);
+    }
+
+    private List<String> sentPreviousQuestions(String path) {
+        String body =
+                aiWorker.findAll(postRequestedFor(urlEqualTo(path))).getFirst().getBodyAsString();
+        return jsonMapper
+                .readTree(body)
+                .get("previousQuestions")
+                .valueStream()
+                .map(JsonNode::asString)
+                .toList();
+    }
 
     private void stubFirstQuestion() {
         aiWorker.stubFor(WireMock.post(FIRST_QUESTION).willReturn(okJson("""

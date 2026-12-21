@@ -71,7 +71,8 @@ class AiWorkerContractTest {
         String example = Contracts.read("ai-worker/examples/questions-first.response.json");
         server.stubFor(post(FIRST).willReturn(okJson(example)));
 
-        GeneratedQuestion question = client.firstQuestion(new FirstQuestionRequest(Occupation.ICT, Experience.NEW));
+        GeneratedQuestion question =
+                client.firstQuestion(new FirstQuestionRequest(Occupation.ICT, Experience.NEW, List.of()));
 
         Contracts.assertValid(Contracts.AI_FIRST_REQUEST, onlyRequestBody(FIRST));
         assertParsed(question, example);
@@ -95,7 +96,8 @@ class AiWorkerContractTest {
                 5,
                 List.of(
                         new QaHistoryItem(1, QuestionType.MAIN, "본질문입니다.", "답변입니다."),
-                        new QaHistoryItem(2, QuestionType.FOLLOW_UP, "꼬리질문입니다.", ""))));
+                        new QaHistoryItem(2, QuestionType.FOLLOW_UP, "꼬리질문입니다.", "")),
+                List.of("지난 본질문입니다.")));
 
         Contracts.assertValid(Contracts.AI_NEXT_REQUEST, onlyRequestBody(NEXT));
         assertParsed(question, example);
@@ -115,7 +117,8 @@ class AiWorkerContractTest {
                         .withHeader("Content-Type", "application/json")
                         .withBody(Contracts.read(parts[1]))));
 
-        assertThatThrownBy(() -> client.firstQuestion(new FirstQuestionRequest(Occupation.ICT, Experience.NEW)))
+        assertThatThrownBy(
+                        () -> client.firstQuestion(new FirstQuestionRequest(Occupation.ICT, Experience.NEW, List.of())))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.AI_WORKER_UNAVAILABLE);

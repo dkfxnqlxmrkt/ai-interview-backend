@@ -10,7 +10,8 @@
   "type": "object",
   "required": [
     "occupation",
-    "experience"
+    "experience",
+    "previousQuestions"
   ],
   "properties": {
     "occupation": {
@@ -31,6 +32,15 @@
         "NEW",
         "EXPERIENCED"
       ]
+    },
+    "previousQuestions": {
+      "type": "array",
+      "uniqueItems": true,
+      "description": "같은 사용자·직군·경력의 다른 세션에서 나온 본질문(MAIN) 원문. 중복 없이 최근에 나온 순서(중복은 가장 최근에 나온 시점 기준), 없으면 빈 배열",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
     }
   },
   "additionalProperties": false
