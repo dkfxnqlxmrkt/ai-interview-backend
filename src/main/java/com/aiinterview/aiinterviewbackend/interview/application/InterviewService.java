@@ -6,6 +6,7 @@ import com.aiinterview.aiinterviewbackend.aiworker.AiWorkerApi.NextQuestionReque
 import com.aiinterview.aiinterviewbackend.aiworker.AiWorkerClient;
 import com.aiinterview.aiinterviewbackend.interview.domain.Experience;
 import com.aiinterview.aiinterviewbackend.interview.domain.Occupation;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -25,7 +26,9 @@ public class InterviewService {
 
     public SessionCreatedResponse createSession(Long userId, Occupation occupation, Experience experience) {
         int maxQuestions = properties.maxQuestions();
-        GeneratedQuestion question = aiWorkerClient.firstQuestion(new FirstQuestionRequest(occupation, experience));
+        List<String> previousQuestions = txService.findPreviousQuestions(userId, occupation, experience);
+        GeneratedQuestion question =
+                aiWorkerClient.firstQuestion(new FirstQuestionRequest(occupation, experience, previousQuestions));
         return txService.createSession(userId, occupation, experience, question, maxQuestions);
     }
 

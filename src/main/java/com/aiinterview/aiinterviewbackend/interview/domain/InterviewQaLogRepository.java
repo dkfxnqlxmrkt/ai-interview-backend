@@ -14,6 +14,24 @@ public interface InterviewQaLogRepository extends JpaRepository<InterviewQaLog, 
     Optional<InterviewQaLog> findByIdAndSessionId(Long id, Long sessionId);
 
     /**
+     * 같은 사용자·직군·경력의 세션에서 나온 본질문. 세션 상태는 가리지 않는다. 원문이 같으면 하나만 남기고, 마지막으로 나온 시각이 최근인 순서로 정렬한다.
+     *
+     * @param excludedSessionId 결과에서 뺄 현재 세션. 없으면 null
+     */
+    @Query("""
+            SELECT q.questionText
+              FROM InterviewQaLog q
+              JOIN InterviewSession s ON s.id = q.sessionId
+             WHERE s.userId = :userId AND s.occupation = :occupation AND s.experience = :experience
+               AND (:excludedSessionId IS NULL OR s.id <> :excludedSessionId)
+               AND q.questionType = com.aiinterview.aiinterviewbackend.interview.domain.QuestionType.MAIN
+             GROUP BY q.questionText
+             ORDER BY MAX(q.createdAt) DESC, MAX(q.id) DESC
+            """)
+    List<String> findPreviousMainQuestions(
+            Long userId, Occupation occupation, Experience experience, Long excludedSessionId);
+
+    /**
      * 아직 답변하지 않은 문항에만 답변을 기록한다({@code answer_text IS NULL} 조건부 갱신).
      *
      * <p>엔티티 더티 체킹을 쓰지 않으므로 AI Worker가 쓰는 {@code analysis_status} 등 다른 컬럼은 건드리지 않는다.

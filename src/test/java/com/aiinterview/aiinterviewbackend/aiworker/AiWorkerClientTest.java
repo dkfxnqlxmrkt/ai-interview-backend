@@ -22,6 +22,7 @@ import com.aiinterview.aiinterviewbackend.interview.domain.QuestionType;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import java.net.ServerSocket;
 import java.time.Duration;
+import java.util.List;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -33,7 +34,8 @@ import org.springframework.web.client.RestClient;
 class AiWorkerClientTest {
 
     private static final String PATH = "/ai/v1/questions/first";
-    private static final FirstQuestionRequest REQUEST = new FirstQuestionRequest(Occupation.ICT, Experience.NEW);
+    private static final FirstQuestionRequest REQUEST =
+            new FirstQuestionRequest(Occupation.ICT, Experience.NEW, List.of("지난 본질문입니다."));
 
     static WireMockServer server = new WireMockServer(options().dynamicPort());
 
@@ -73,7 +75,7 @@ class AiWorkerClientTest {
         server.verify(postRequestedFor(urlEqualTo(PATH))
                 .withHeader(TraceIdFilter.HEADER, equalTo("trace-abc"))
                 .withRequestBody(equalToJson("""
-                        {"occupation": "ICT", "experience": "NEW"}
+                        {"occupation": "ICT", "experience": "NEW", "previousQuestions": ["지난 본질문입니다."]}
                         """)));
     }
 

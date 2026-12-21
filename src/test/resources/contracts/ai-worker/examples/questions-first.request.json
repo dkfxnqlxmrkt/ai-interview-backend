@@ -1,4 +1,8 @@
 {
   "occupation": "ICT",
-  "experience": "EXPERIENCED"
+  "experience": "EXPERIENCED",
+  "previousQuestions": [
+    "장애를 빠르게 해결했던 경험을 말씀해 주세요.",
+    "기술 선택 기준을 말씀해 주세요."
+  ]
 }

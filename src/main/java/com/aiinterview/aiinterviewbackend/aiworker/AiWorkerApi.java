@@ -10,17 +10,18 @@ public final class AiWorkerApi {
 
     private AiWorkerApi() {}
 
-    /** {@code POST /ai/v1/questions/first} 요청 */
-    public record FirstQuestionRequest(Occupation occupation, Experience experience) {}
+    /** {@code POST /ai/v1/questions/first} 요청. {@code previousQuestions}는 지난 면접의 본질문 (최근 순, 없으면 빈 목록) */
+    public record FirstQuestionRequest(Occupation occupation, Experience experience, List<String> previousQuestions) {}
 
-    /** {@code POST /ai/v1/questions/next} 요청 */
+    /** {@code POST /ai/v1/questions/next} 요청. {@code previousQuestions}에 현재 세션의 문항은 넣지 않는다. */
     public record NextQuestionRequest(
             Long sessionId,
             Occupation occupation,
             Experience experience,
             int nextStep,
             int maxQuestions,
-            List<QaHistoryItem> qaHistory) {}
+            List<QaHistoryItem> qaHistory,
+            List<String> previousQuestions) {}
 
     /** 이전 문답. {@code answerText}가 빈 문자열이면 무응답 */
     public record QaHistoryItem(int step, QuestionType questionType, String questionText, String answerText) {}

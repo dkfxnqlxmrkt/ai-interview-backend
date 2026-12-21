@@ -48,6 +48,12 @@ public class InterviewTxService {
         return SessionCreatedResponse.of(session, firstQuestion, maxQuestions);
     }
 
+    /** 새 면접의 첫 질문 요청에 담을 지난 본질문. 아직 세션이 없으므로 제외할 세션도 없다. */
+    @Transactional(readOnly = true)
+    public List<String> findPreviousQuestions(Long userId, Occupation occupation, Experience experience) {
+        return qaLogRepository.findPreviousMainQuestions(userId, occupation, experience, null);
+    }
+
     /** 다음 질문을 요청할 수 있는지 검증하고 AI Worker 요청을 만든다. */
     @Transactional(readOnly = true)
     public NextQuestionRequest prepareNextQuestion(Long userId, Long sessionId, int maxQuestions) {
@@ -60,8 +66,16 @@ public class InterviewTxService {
                 .map(qaLog -> new QaHistoryItem(
                         qaLog.getStep(), qaLog.getQuestionType(), qaLog.getQuestionText(), qaLog.getAnswerText()))
                 .toList();
+        List<String> previousQuestions = qaLogRepository.findPreviousMainQuestions(
+                userId, session.getOccupation(), session.getExperience(), sessionId);
         return new NextQuestionRequest(
-                sessionId, session.getOccupation(), session.getExperience(), nextStep, maxQuestions, history);
+                sessionId,
+                session.getOccupation(),
+                session.getExperience(),
+                nextStep,
+                maxQuestions,
+                history,
+                previousQuestions);
     }
 
     /** AI Worker가 만든 질문을 {@code nextStep} 문항으로 저장한다. 그 사이 상태가 바뀌었으면 409로 거절한다. */
