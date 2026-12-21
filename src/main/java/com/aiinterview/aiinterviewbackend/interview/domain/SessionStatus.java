@@ -5,5 +5,7 @@ public enum SessionStatus {
     IN_PROGRESS,
     ANALYZING,
     COMPLETED,
-    FAILED
+    FAILED,
+    /** 내용이 있는 답변 없이 종료됨. 최종 상태이며 리포트를 만들지 않는다. */
+    NO_ANSWER
 }

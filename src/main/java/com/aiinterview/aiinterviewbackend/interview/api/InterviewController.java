@@ -65,7 +65,7 @@ public class InterviewController {
         return ResponseEntity.accepted().build();
     }
 
-    /** 면접을 종료하고 종합 리포트 생성을 요청한다. 분석은 비동기로 진행되므로 202를 반환한다. */
+    /** 면접을 종료하고 종합 리포트 생성을 요청한다. 분석은 비동기로 진행되므로 202를 반환한다. 내용이 있는 답변이 없으면 분석 없이 끝낸다. */
     @PostMapping("/{sessionId}/finish")
     public ResponseEntity<SessionFinishedResponse> finish(
             @AuthenticationPrincipal Jwt jwt, @PathVariable Long sessionId) {

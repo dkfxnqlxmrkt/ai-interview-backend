@@ -201,6 +201,29 @@ class RestContractIntegrationTest {
         assertThat(report.get("items")).hasSize(2);
     }
 
+    @Test
+    void 답변_없이_종료한_면접_응답() throws Exception {
+        WireMockConfiguration.server()
+                .stubFor(WireMock.post(FIRST)
+                        .willReturn(okJson(Contracts.read("ai-worker/examples/questions-first.response.json"))));
+        JsonNode created = perform(
+                authorized(post(SESSIONS))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("occupation", "ICT", "experience", "EXPERIENCED"))),
+                status().isCreated(),
+                Contracts.REST_CREATE_SESSION);
+        String session = SESSIONS + "/" + created.get("sessionId").asLong();
+
+        JsonNode finished =
+                perform(authorized(post(session + "/finish")), status().isAccepted(), Contracts.REST_FINISH);
+        assertThat(finished.get("status").asString()).isEqualTo("NO_ANSWER");
+        JsonNode detail = perform(authorized(get(session)), status().isOk(), Contracts.REST_GET_SESSION);
+        assertThat(detail.get("status").asString()).isEqualTo("NO_ANSWER");
+        JsonNode list = perform(authorized(get(SESSIONS)), status().isOk(), Contracts.REST_LIST_SESSIONS);
+        assertThat(list.get("content").get(0).get("status").asString()).isEqualTo("NO_ANSWER");
+        perform(authorized(get(session + "/report")), status().isConflict(), Contracts.REST_ERROR);
+    }
+
     // ---------- 공통 오류 ----------
 
     @Test

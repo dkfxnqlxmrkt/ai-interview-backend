@@ -60,7 +60,8 @@
               "IN_PROGRESS",
               "ANALYZING",
               "COMPLETED",
-              "FAILED"
+              "FAILED",
+              "NO_ANSWER"
             ]
           },
           "totalScore": {

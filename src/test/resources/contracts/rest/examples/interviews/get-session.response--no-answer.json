@@ -1,0 +1,33 @@
+{
+  "sessionId": 1026,
+  "occupation": "ICT",
+  "experience": "NEW",
+  "status": "NO_ANSWER",
+  "createdAt": "2026-12-05T10:00:00",
+  "finishedAt": "2026-12-05T10:03:00",
+  "completedAt": null,
+  "qaLogs": [
+    {
+      "qaLogId": 5021,
+      "step": 1,
+      "questionType": "MAIN",
+      "questionText": "지원한 직무에 관심을 갖게 된 계기를 말씀해 주세요.",
+      "answerText": "",
+      "answerTimeSec": 120,
+      "analysisStatus": "PENDING",
+      "score": null,
+      "aiFeedback": null
+    },
+    {
+      "qaLogId": 5022,
+      "step": 2,
+      "questionType": "MAIN",
+      "questionText": "최근에 해결한 기술 문제를 말씀해 주세요.",
+      "answerText": null,
+      "answerTimeSec": 0,
+      "analysisStatus": "SKIPPED",
+      "score": null,
+      "aiFeedback": null
+    }
+  ]
+}

@@ -29,7 +29,6 @@ public enum ErrorCode {
     QUESTION_LIMIT_REACHED(HttpStatus.CONFLICT, "최대 문항 수에 도달했습니다."),
     QA_LOG_NOT_FOUND(HttpStatus.NOT_FOUND, "면접 문항을 찾을 수 없습니다."),
     ANSWER_ALREADY_SUBMITTED(HttpStatus.CONFLICT, "이미 답변한 문항입니다."),
-    NO_ANSWER_SUBMITTED(HttpStatus.CONFLICT, "답변한 문항이 없어 면접을 종료할 수 없습니다."),
     REPORT_NOT_READY(HttpStatus.CONFLICT, "리포트가 아직 생성되지 않았습니다."),
     AI_WORKER_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "AI 서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요."),
     AI_WORKER_TIMEOUT(HttpStatus.GATEWAY_TIMEOUT, "AI 서버 응답이 지연되고 있습니다. 잠시 후 다시 시도해 주세요."),
