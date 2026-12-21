@@ -88,12 +88,14 @@ class AnalysisTimeoutIntegrationTest {
         long inProgress = insertSession("IN_PROGRESS", now.minusHours(1));
         long completed = insertSession("COMPLETED", now.minusHours(1));
         long failed = insertSession("FAILED", now.minusHours(1));
+        long noAnswer = insertSession("NO_ANSWER", now.minusHours(1));
 
         analysisTimeoutService.failTimedOutSessions(now);
 
         assertThat(status(inProgress)).isEqualTo("IN_PROGRESS");
         assertThat(status(completed)).isEqualTo("COMPLETED");
         assertThat(status(failed)).isEqualTo("FAILED");
+        assertThat(status(noAnswer)).isEqualTo("NO_ANSWER");
     }
 
     @Test

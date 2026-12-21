@@ -23,9 +23,10 @@
         "IN_PROGRESS",
         "ANALYZING",
         "COMPLETED",
-        "FAILED"
+        "FAILED",
+        "NO_ANSWER"
       ],
-      "description": "정상 처리되면 ANALYZING"
+      "description": "분석을 요청했으면 ANALYZING, 내용이 있는 답변이 하나도 없으면 NO_ANSWER(최종 상태, 리포트 없음)"
     }
   },
   "additionalProperties": false

@@ -2,6 +2,7 @@ package com.aiinterview.aiinterviewbackend.interview;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -21,6 +22,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -88,28 +91,67 @@ class InterviewFinishApiIntegrationTest {
                         new InterviewCompletedEvent(sessionId, user.id(), Occupation.ICT, Experience.EXPERIENCED, 1));
     }
 
-    @Test
-    void 무응답_빈_문자열도_답변으로_보고_분석_대상에_포함한다() throws Exception {
-        submitAnswer(firstQaLogId, "");
+    @ParameterizedTest
+    @ValueSource(strings = {"", " \t\n"})
+    void 일부_답변만_비어_있으면_빈_답변도_분석_대상에_포함한다(String blankAnswer) throws Exception {
+        submitAnswer(firstQaLogId, blankAnswer);
+        long secondQaLogId = insertUnansweredQuestion(2);
+        submitAnswer(secondQaLogId, "두 번째 답변");
 
-        finish(sessionId).andExpect(status().isAccepted());
+        finish(sessionId)
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.status").value("ANALYZING"));
 
         assertThat(analysisStatus(firstQaLogId)).isEqualTo("PENDING");
         assertThat(events.stream(InterviewCompletedEvent.class))
                 .singleElement()
                 .extracting(InterviewCompletedEvent::totalQuestions)
-                .isEqualTo(1);
+                .isEqualTo(2);
+    }
+
+    // ---------- NO_ANSWER ----------
+
+    @Test
+    void 답변이_하나도_없으면_분석_없이_NO_ANSWER로_끝낸다() throws Exception {
+        assertFinishedWithoutAnswer();
+
+        assertThat(analysisStatus(firstQaLogId)).isEqualTo("SKIPPED");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "   ", " \t\r\n"})
+    void 제출한_답변이_모두_비어_있으면_분석_없이_NO_ANSWER로_끝낸다(String blankAnswer) throws Exception {
+        submitAnswer(firstQaLogId, blankAnswer);
+        long secondQaLogId = insertUnansweredQuestion(2);
+
+        assertFinishedWithoutAnswer();
+
+        assertThat(analysisStatus(firstQaLogId)).isEqualTo("PENDING");
+        assertThat(analysisStatus(secondQaLogId)).isEqualTo("SKIPPED");
     }
 
     @Test
-    void 답변이_하나도_없으면_409이고_상태를_바꾸지_않는다() throws Exception {
+    void NO_ANSWER는_최종_상태라_재종료_답변_다음_질문_리포트_조회가_모두_409() throws Exception {
+        finish(sessionId).andExpect(status().isAccepted());
+        LocalDateTime firstFinishedAt = finishedAt();
+
         finish(sessionId)
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("NO_ANSWER_SUBMITTED"));
+                .andExpect(jsonPath("$.code").value("INVALID_SESSION_STATUS"));
+        submitAnswerRequest(firstQaLogId, "늦은 답변")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INVALID_SESSION_STATUS"));
+        mockMvc.perform(post(SESSIONS + "/{sessionId}/questions/next", sessionId)
+                        .header(HttpHeaders.AUTHORIZATION, user.authorization()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INVALID_SESSION_STATUS"));
+        mockMvc.perform(get(SESSIONS + "/{sessionId}/report", sessionId)
+                        .header(HttpHeaders.AUTHORIZATION, user.authorization()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("REPORT_NOT_READY"));
 
-        assertThat(sessionStatus()).isEqualTo("IN_PROGRESS");
-        assertThat(finishedAt()).isNull();
-        assertThat(analysisStatus(firstQaLogId)).isEqualTo("PENDING");
+        assertThat(sessionStatus()).isEqualTo("NO_ANSWER");
+        assertThat(finishedAt()).isEqualTo(firstFinishedAt);
         assertThat(events.stream(InterviewCompletedEvent.class)).isEmpty();
     }
 
@@ -235,6 +277,22 @@ class InterviewFinishApiIntegrationTest {
     }
 
     // ---------- helpers ----------
+
+    private void assertFinishedWithoutAnswer() throws Exception {
+        LocalDateTime before = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+
+        finish(sessionId)
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.sessionId").value(sessionId))
+                .andExpect(jsonPath("$.status").value("NO_ANSWER"));
+
+        assertThat(sessionStatus()).isEqualTo("NO_ANSWER");
+        assertThat(finishedAt()).isAfterOrEqualTo(before);
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT completed_at FROM interview_sessions WHERE idx = ?", Timestamp.class, sessionId))
+                .isNull();
+        assertThat(events.stream(InterviewCompletedEvent.class)).isEmpty();
+    }
 
     private JsonNode startSession() throws Exception {
         aiWorker.stubFor(WireMock.post("/ai/v1/questions/first")

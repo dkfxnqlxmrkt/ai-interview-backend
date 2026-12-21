@@ -83,6 +83,15 @@ public class InterviewSession {
         this.finishedAt = now;
     }
 
+    /** {@code IN_PROGRESS}에서 분석 없이 끝낸다. {@code finished_at}을 {@code now}로 기록한다. */
+    public void finishWithoutAnswer(LocalDateTime now) {
+        if (status != SessionStatus.IN_PROGRESS) {
+            throw new IllegalStateException("답변 없이 종료할 수 없는 상태입니다: " + status);
+        }
+        this.status = SessionStatus.NO_ANSWER;
+        this.finishedAt = now;
+    }
+
     /**
      * {@code ANALYZING}에서 분석 요청 재발행을 시도한다. {@code finished_at}부터 {@code interval}이 지났으면 {@code finished_at}을
      * {@code now}로 갱신하고 {@code true}를 반환한다. 갱신하지 않으면 간격이 지난 뒤 호출할 때마다 재발행되기 때문이다.

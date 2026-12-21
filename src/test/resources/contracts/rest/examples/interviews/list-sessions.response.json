@@ -1,6 +1,16 @@
 {
   "content": [
     {
+      "sessionId": 1026,
+      "occupation": "ICT",
+      "experience": "NEW",
+      "status": "NO_ANSWER",
+      "totalScore": null,
+      "questionCount": 2,
+      "createdAt": "2026-12-05T10:00:00",
+      "completedAt": null
+    },
+    {
       "sessionId": 1025,
       "occupation": "BM",
       "experience": "NEW",
@@ -23,6 +33,6 @@
   ],
   "page": 0,
   "size": 20,
-  "totalElements": 2,
+  "totalElements": 3,
   "totalPages": 1
 }

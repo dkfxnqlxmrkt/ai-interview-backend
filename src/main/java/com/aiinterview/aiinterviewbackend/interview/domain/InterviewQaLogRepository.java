@@ -44,6 +44,12 @@ public interface InterviewQaLogRepository extends JpaRepository<InterviewQaLog, 
     /** 답변한 문항 수. 종료 후에는 분석 대상({@code SKIPPED} 제외) 문항 수와 같다. */
     int countBySessionIdAndAnswerTextIsNotNull(Long sessionId);
 
+    /**
+     * 단어 수가 {@code wordCount}보다 많은 답변이 있는지. 0을 넘기면 내용이 있는 답변이 있는지 확인한다. 빈 문자열이나 공백(탭·개행 포함)만 있는 답변은 {@link
+     * InterviewQaLog#countWords}가 0으로 저장한다.
+     */
+    boolean existsBySessionIdAndAnswerWordCountGreaterThan(Long sessionId, int wordCount);
+
     /** 면접 종료 시 미답변 문항을 분석 대상에서 뺀다. */
     @Modifying(flushAutomatically = true)
     @Query("""
