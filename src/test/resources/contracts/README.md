@@ -43,7 +43,7 @@ contracts/
 | `rest/notifications/sse-*.data` | SSE `CONNECTED`·`REPORT_READY`·`REPORT_FAILED` data | backend → frontend |
 | `rest/common/error.response` | 모든 `/api/**` 오류 응답 | backend → frontend |
 
-본문이 없는 응답(답변 제출 202, 로그아웃 204, 가입 인증 코드 발송·확인 204)은 스키마가 없다.
+본문이 없는 응답(답변 제출 202, 로그아웃 204, 가입 인증 코드 발송·확인 204)은 스키마가 없다. 헤더는 스키마로 검증하지 않는다. `429 EMAIL_VERIFICATION_TOO_FREQUENT`는 재발송까지 남은 초를 `Retry-After` 헤더(정수 초, CORS 노출)로 준다(3-2 문서 1-6).
 
 ## 스키마 규칙
 

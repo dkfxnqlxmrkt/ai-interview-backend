@@ -12,7 +12,11 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** 가입 이메일 인증 코드. 이메일당 1행이며 코드는 해시로만 저장한다. 가입하면 삭제한다. (설계 문서 3-2의 1-6) */
+/**
+ * 가입 이메일 인증 코드. 이메일당 1행이며 코드는 해시로만 저장한다. 가입하면 삭제한다. (설계 문서 3-2의 1-6)
+ *
+ * <p>행은 {@link EmailVerificationRepository#insertIfAbsent}로 만들고 {@link #reissue}로 채운다.
+ */
 @Entity
 @Table(name = "email_verifications")
 @Getter
@@ -45,12 +49,6 @@ public class EmailVerification {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    public EmailVerification(String email, String codeHash, LocalDateTime now, LocalDateTime expiresAt) {
-        this.email = email;
-        this.createdAt = now;
-        reissue(codeHash, now, expiresAt);
-    }
-
     /** 새 코드로 바꾸고 실패 횟수·인증 완료 상태를 버린다. */
     public void reissue(String codeHash, LocalDateTime now, LocalDateTime expiresAt) {
         this.codeHash = codeHash;
@@ -60,8 +58,10 @@ public class EmailVerification {
         this.verifiedAt = null;
     }
 
-    public boolean canResend(LocalDateTime now, Duration resendInterval) {
-        return !now.isBefore(sentAt.plus(resendInterval));
+    /** @return 다시 보낼 수 있을 때까지 남은 초(올림). 지금 보낼 수 있으면 0 */
+    public long secondsUntilResend(LocalDateTime now, Duration resendInterval) {
+        long millis = Duration.between(now, sentAt.plus(resendInterval)).toMillis();
+        return millis <= 0 ? 0 : (millis + 999) / 1000;
     }
 
     public boolean isExpired(LocalDateTime now) {
