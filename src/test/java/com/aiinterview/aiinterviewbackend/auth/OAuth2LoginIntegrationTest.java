@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.aiinterview.aiinterviewbackend.auth.api.RefreshTokenCookies;
 import com.aiinterview.aiinterviewbackend.auth.application.AuthService;
 import com.aiinterview.aiinterviewbackend.auth.application.OAuth2LoginResult;
 import com.aiinterview.aiinterviewbackend.auth.application.OAuth2LoginService;
@@ -15,6 +17,7 @@ import com.aiinterview.aiinterviewbackend.auth.oauth2.OAuth2LoginSuccessHandler;
 import com.aiinterview.aiinterviewbackend.global.error.BusinessException;
 import com.aiinterview.aiinterviewbackend.global.error.ErrorCode;
 import com.aiinterview.aiinterviewbackend.support.IntegrationTest;
+import com.aiinterview.aiinterviewbackend.support.RefreshCookies;
 import com.aiinterview.aiinterviewbackend.support.TestUsers;
 import com.aiinterview.aiinterviewbackend.user.domain.User;
 import java.time.Instant;
@@ -32,6 +35,7 @@ import org.springframework.security.oauth2.client.authentication.OAuth2Authentic
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.web.util.UriComponentsBuilder;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -147,7 +151,8 @@ class OAuth2LoginIntegrationTest {
         link(pending.linkToken(), PASSWORD)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isString())
-                .andExpect(jsonPath("$.refreshToken").isString());
+                .andExpect(jsonPath("$.refreshToken").doesNotExist())
+                .andExpect(cookie().exists(RefreshTokenCookies.NAME));
         assertThat(connectionCount(existingUserId)).isOne();
 
         // 연결한 토큰은 다시 쓸 수 없고, 같은 Google 계정의 다음 로그인은 바로 된다.
@@ -222,7 +227,8 @@ class OAuth2LoginIntegrationTest {
         exchange(code)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isString())
-                .andExpect(jsonPath("$.refreshToken").isString());
+                .andExpect(jsonPath("$.refreshToken").doesNotExist())
+                .andExpect(cookie().exists(RefreshTokenCookies.NAME));
 
         exchange(code)
                 .andExpect(status().isUnauthorized())
@@ -278,15 +284,13 @@ class OAuth2LoginIntegrationTest {
     }
 
     private String linkRefreshToken(String linkToken, boolean rememberMe) throws Exception {
-        String body = mockMvc.perform(post("/api/v1/auth/oauth2/link")
+        MvcResult body = mockMvc.perform(post("/api/v1/auth/oauth2/link")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(jsonMapper.writeValueAsString(
                                 Map.of("linkToken", linkToken, "password", PASSWORD, "rememberMe", rememberMe))))
                 .andExpect(status().isOk())
-                .andReturn()
-                .getResponse()
-                .getContentAsString();
-        return jsonMapper.readTree(body).get("refreshToken").asString();
+                .andReturn();
+        return RefreshCookies.value(body);
     }
 
     private org.springframework.test.web.servlet.ResultActions exchange(String code) throws Exception {
@@ -296,14 +300,12 @@ class OAuth2LoginIntegrationTest {
     }
 
     private String exchangeRefreshToken(String code, boolean rememberMe) throws Exception {
-        String body = mockMvc.perform(post("/api/v1/auth/oauth2/token")
+        MvcResult body = mockMvc.perform(post("/api/v1/auth/oauth2/token")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(jsonMapper.writeValueAsString(Map.of("code", code, "rememberMe", rememberMe))))
                 .andExpect(status().isOk())
-                .andReturn()
-                .getResponse()
-                .getContentAsString();
-        return jsonMapper.readTree(body).get("refreshToken").asString();
+                .andReturn();
+        return RefreshCookies.value(body);
     }
 
     private boolean rememberMe(String refreshToken) {

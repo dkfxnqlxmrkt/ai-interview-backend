@@ -49,12 +49,23 @@ public class RefreshToken {
     @Column(name = "revoked_at")
     private LocalDateTime revokedAt;
 
+    /** 재발급으로 이 토큰을 만든 직전 토큰. 로그인으로 발급했거나 직전 토큰이 정리됐으면 null이다. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "parent_idx")
+    private RefreshToken parent;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
     public RefreshToken(
-            User user, String tokenHash, boolean rememberMe, LocalDateTime expiresAt, LocalDateTime maxExpiresAt) {
+            User user,
+            String tokenHash,
+            boolean rememberMe,
+            LocalDateTime expiresAt,
+            LocalDateTime maxExpiresAt,
+            RefreshToken parent) {
         this.user = user;
+        this.parent = parent;
         this.tokenHash = tokenHash;
         this.rememberMe = rememberMe;
         this.expiresAt = expiresAt;

@@ -4,11 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.aiinterview.aiinterviewbackend.auth.api.RefreshTokenCookies;
 import com.aiinterview.aiinterviewbackend.support.IntegrationTest;
+import com.aiinterview.aiinterviewbackend.support.RefreshCookies;
 import com.aiinterview.aiinterviewbackend.support.TestUsers;
 import java.util.Map;
 import java.util.UUID;
@@ -18,6 +21,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -108,38 +112,51 @@ class AuthApiIntegrationTest {
     }
 
     @Test
-    void 재발급하면_Refresh_Token이_교체되고_이전_토큰_재사용시_전체_폐기된다() throws Exception {
-        JsonNode first = signupAndLogin();
+    void 재발급하면_Refresh_Token_쿠키가_교체되고_이전_토큰_재사용시_전체_폐기된다() throws Exception {
+        String first = RefreshCookies.value(signupAndLoginResult());
 
-        JsonNode second = refresh(first.get("refreshToken").asString())
+        MvcResult refreshed = refresh(first)
                 .andExpect(status().isOk())
-                .andReturn()
-                .getResponse()
-                .getContentAsString()
-                .transform(jsonMapper::readTree);
-        assertThat(second.get("refreshToken").asString())
-                .isNotEqualTo(first.get("refreshToken").asString());
+                .andExpect(jsonPath("$.accessToken").isString())
+                .andExpect(jsonPath("$.refreshToken").doesNotExist())
+                .andReturn();
+        String second = RefreshCookies.value(refreshed);
+        assertThat(second).isNotBlank().isNotEqualTo(first);
 
-        // 이미 교체된(폐기된) 토큰 재사용 → 탈취로 간주
-        refresh(first.get("refreshToken").asString())
+        // 이미 교체된(폐기된) 토큰을 유예가 지난 뒤 재사용 → 탈취로 간주
+        expireReuseGrace(first);
+        refresh(first)
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
 
         // 정상 발급받았던 최신 토큰도 함께 폐기됨
-        refresh(second.get("refreshToken").asString()).andExpect(status().isUnauthorized());
+        refresh(second).andExpect(status().isUnauthorized());
     }
 
     @Test
-    void 로그아웃하면_Refresh_Token을_사용할_수_없다() throws Exception {
-        JsonNode tokens = signupAndLogin();
-        String refreshToken = tokens.get("refreshToken").asString();
+    void 쿠키_없이_재발급하면_401() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/refresh"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
+    }
 
-        mockMvc.perform(post("/api/v1/auth/logout")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("refreshToken", refreshToken))))
-                .andExpect(status().isNoContent());
+    @Test
+    void 로그아웃하면_쿠키를_지우고_Refresh_Token을_사용할_수_없다() throws Exception {
+        String refreshToken = RefreshCookies.value(signupAndLoginResult());
+
+        mockMvc.perform(post("/api/v1/auth/logout").cookie(RefreshCookies.of(refreshToken)))
+                .andExpect(status().isNoContent())
+                .andExpect(cookie().maxAge(RefreshTokenCookies.NAME, 0))
+                .andExpect(cookie().value(RefreshTokenCookies.NAME, ""));
 
         refresh(refreshToken).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 쿠키_없이_로그아웃해도_204() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/logout"))
+                .andExpect(status().isNoContent())
+                .andExpect(cookie().maxAge(RefreshTokenCookies.NAME, 0));
     }
 
     @Test
@@ -157,9 +174,25 @@ class AuthApiIntegrationTest {
     }
 
     private JsonNode signupAndLogin() throws Exception {
+        return jsonMapper.readTree(signupAndLoginResult().getResponse().getContentAsString());
+    }
+
+    private MvcResult signupAndLoginResult() throws Exception {
         String loginId = uniqueLoginId();
         signup(loginId, "password123", loginId + "@example.com").andExpect(status().isCreated());
-        return login(loginId, "password123");
+        return mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("loginId", loginId, "password", "password123"))))
+                .andExpect(status().isOk())
+                .andReturn();
+    }
+
+    /** 재발급으로 교체된 시각을 유예(10초)보다 앞으로 당긴다. */
+    private void expireReuseGrace(String refreshToken) {
+        jdbcTemplate.update(
+                "UPDATE refresh_tokens SET revoked_at = revoked_at - INTERVAL '1 minute'"
+                        + " WHERE token_hash = encode(sha256(convert_to(?, 'UTF8')), 'hex')",
+                refreshToken);
     }
 
     private ResultActions signup(String loginId, String password, String email) throws Exception {
@@ -181,9 +214,7 @@ class AuthApiIntegrationTest {
     }
 
     private ResultActions refresh(String refreshToken) throws Exception {
-        return mockMvc.perform(post("/api/v1/auth/refresh")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(json(Map.of("refreshToken", refreshToken))));
+        return mockMvc.perform(post("/api/v1/auth/refresh").cookie(RefreshCookies.of(refreshToken)));
     }
 
     private String bearer(JsonNode tokens) {

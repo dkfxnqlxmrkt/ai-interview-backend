@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.ai-interview/rest/auth/token.response.schema.json",
   "title": "토큰 응답 200",
-  "description": "POST /api/v1/auth/login · /api/v1/auth/refresh · /api/v1/auth/oauth2/token",
+  "description": "POST /api/v1/auth/login · /api/v1/auth/refresh · /api/v1/auth/oauth2/token · /api/v1/auth/oauth2/link. Refresh Token은 본문에 없고 Set-Cookie ais_refresh_token으로만 준다(AIS-86)",
   "x-source": [
     "Confluence 3-2 문서 1-1",
     "backend TokenResponse"
@@ -10,16 +10,11 @@
   "type": "object",
   "required": [
     "accessToken",
-    "refreshToken",
     "tokenType",
     "expiresIn"
   ],
   "properties": {
     "accessToken": {
-      "type": "string",
-      "minLength": 1
-    },
-    "refreshToken": {
       "type": "string",
       "minLength": 1
     },

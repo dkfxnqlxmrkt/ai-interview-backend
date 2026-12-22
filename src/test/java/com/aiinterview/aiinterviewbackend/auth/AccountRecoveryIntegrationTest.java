@@ -12,13 +12,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.aiinterview.aiinterviewbackend.auth.api.RefreshTokenCookies;
 import com.aiinterview.aiinterviewbackend.auth.application.TokenService;
 import com.aiinterview.aiinterviewbackend.support.Contracts;
 import com.aiinterview.aiinterviewbackend.support.IntegrationTest;
+import com.aiinterview.aiinterviewbackend.support.RefreshCookies;
 import com.aiinterview.aiinterviewbackend.support.TestUsers;
 import com.aiinterview.aiinterviewbackend.user.domain.UserRepository;
 import java.util.Map;
@@ -38,10 +41,12 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * 아이디 찾기, 비밀번호 재설정·변경 (설계 문서 3-2의 1-8). 메일은 커밋 후 비동기로 나가므로 발송기 대역을 시간 제한을 두고 확인한다.
@@ -248,7 +253,9 @@ class AccountRecoveryIntegrationTest {
         perform(
                         put("/api/v1/users/me/password").header(HttpHeaders.AUTHORIZATION, authorization),
                         Map.of("currentPassword", PASSWORD, "newPassword", NEW_PASSWORD))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isNoContent())
+                .andExpect(cookie().maxAge(RefreshTokenCookies.NAME, 0))
+                .andExpect(cookie().path(RefreshTokenCookies.NAME, "/api/v1/auth"));
 
         expectPasswordChanged(device1, device2);
     }
@@ -269,9 +276,8 @@ class AccountRecoveryIntegrationTest {
         loginRequest(PASSWORD).andExpect(status().isUnauthorized());
         login(NEW_PASSWORD);
         for (JsonNode device : devices) {
-            perform(
-                            post("/api/v1/auth/refresh"),
-                            Map.of("refreshToken", device.get("refreshToken").asString()))
+            mockMvc.perform(post("/api/v1/auth/refresh")
+                            .cookie(RefreshCookies.of(device.get("refreshToken").asString())))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
             mockMvc.perform(get("/api/v1/users/me")
@@ -317,12 +323,12 @@ class AccountRecoveryIntegrationTest {
         return userId;
     }
 
+    /** 로그인 응답 본문에 쿠키로 받은 Refresh Token을 {@code refreshToken}으로 덧붙여 돌려준다(기기 하나의 토큰 쌍). */
     private JsonNode login(String password) throws Exception {
-        return jsonMapper.readTree(loginRequest(password)
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse()
-                .getContentAsString());
+        MvcResult result = loginRequest(password).andExpect(status().isOk()).andReturn();
+        ObjectNode tokens =
+                (ObjectNode) jsonMapper.readTree(result.getResponse().getContentAsString());
+        return tokens.put("refreshToken", RefreshCookies.value(result));
     }
 
     private ResultActions loginRequest(String password) throws Exception {

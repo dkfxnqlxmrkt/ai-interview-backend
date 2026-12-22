@@ -7,9 +7,11 @@ import com.aiinterview.aiinterviewbackend.auth.application.OAuth2AuthorizationCo
 import com.aiinterview.aiinterviewbackend.auth.application.OAuth2LinkService;
 import com.aiinterview.aiinterviewbackend.auth.application.TokenResponse;
 import com.aiinterview.aiinterviewbackend.auth.application.TokenService;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -27,6 +29,7 @@ public class AuthController {
     private final EmailVerificationService emailVerificationService;
     private final OAuth2LinkService linkService;
     private final AccountRecoveryService accountRecoveryService;
+    private final RefreshTokenCookies cookies;
 
     /** 가입 인증 코드(6자리)를 메일로 보낸다. */
     @PostMapping("/email-verifications")
@@ -80,31 +83,44 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public TokenResponse login(@Valid @RequestBody AuthRequests.Login request) {
-        return authService.login(request.loginId(), request.password(), Boolean.TRUE.equals(request.rememberMe()));
+    public TokenResponse login(@Valid @RequestBody AuthRequests.Login request, HttpServletResponse response) {
+        return cookies.write(
+                response,
+                authService.login(request.loginId(), request.password(), Boolean.TRUE.equals(request.rememberMe())));
     }
 
+    /** 본문 없이 Refresh Token 쿠키로 재발급한다. 쿠키가 없거나 무효면 401 INVALID_TOKEN. */
     @PostMapping("/refresh")
-    public TokenResponse refresh(@Valid @RequestBody AuthRequests.Refresh request) {
-        return tokenService.refresh(request.refreshToken());
+    public TokenResponse refresh(
+            @CookieValue(name = RefreshTokenCookies.NAME, required = false) String refreshToken,
+            HttpServletResponse response) {
+        return cookies.write(response, tokenService.refresh(refreshToken));
     }
 
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void logout(@Valid @RequestBody AuthRequests.Refresh request) {
-        tokenService.revoke(request.refreshToken());
+    public void logout(
+            @CookieValue(name = RefreshTokenCookies.NAME, required = false) String refreshToken,
+            HttpServletResponse response) {
+        tokenService.revoke(refreshToken);
+        cookies.clear(response);
     }
 
     /** Google 로그인 성공 리다이렉트로 받은 일회용 코드를 토큰으로 교환한다. */
     @PostMapping("/oauth2/token")
-    public TokenResponse exchangeOAuth2Code(@Valid @RequestBody AuthRequests.OAuth2Token request) {
-        return authorizationCodeService.exchange(request.code(), Boolean.TRUE.equals(request.rememberMe()));
+    public TokenResponse exchangeOAuth2Code(
+            @Valid @RequestBody AuthRequests.OAuth2Token request, HttpServletResponse response) {
+        return cookies.write(
+                response, authorizationCodeService.exchange(request.code(), Boolean.TRUE.equals(request.rememberMe())));
     }
 
     /** Google 로그인 리다이렉트로 받은 연결 대기 토큰과 기존 계정 비밀번호로 Google 계정을 연결하고 토큰을 발급한다. */
     @PostMapping("/oauth2/link")
-    public TokenResponse linkOAuth2(@Valid @RequestBody AuthRequests.OAuth2Link request) {
-        return linkService.confirm(request.linkToken(), request.password(), Boolean.TRUE.equals(request.rememberMe()));
+    public TokenResponse linkOAuth2(@Valid @RequestBody AuthRequests.OAuth2Link request, HttpServletResponse response) {
+        return cookies.write(
+                response,
+                linkService.confirm(
+                        request.linkToken(), request.password(), Boolean.TRUE.equals(request.rememberMe())));
     }
 
     public record SignupResponse(Long userId) {}
