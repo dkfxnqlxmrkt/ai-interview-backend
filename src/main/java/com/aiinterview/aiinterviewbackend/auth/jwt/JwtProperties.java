@@ -10,10 +10,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param secret HS256 서명 키 (32바이트 이상)
  * @param issuer 토큰 발급자 ({@code iss})
  * @param accessTokenTtl Access Token 유효 기간
- * @param refreshTokenTtl Refresh Token 유효 기간
+ * @param refreshToken Refresh Token 유지 시간. 로그인 상태 유지 여부별로 다르다 (설계 문서 3-2의 1-1)
  */
 @ConfigurationProperties("app.auth.jwt")
-public record JwtProperties(String secret, String issuer, Duration accessTokenTtl, Duration refreshTokenTtl) {
+public record JwtProperties(String secret, String issuer, Duration accessTokenTtl, RefreshToken refreshToken) {
 
     private static final int MIN_SECRET_BYTES = 32;
 
@@ -22,4 +22,21 @@ public record JwtProperties(String secret, String issuer, Duration accessTokenTt
             throw new IllegalArgumentException("app.auth.jwt.secret은 32바이트 이상이어야 합니다. (JWT_SECRET 환경변수 확인)");
         }
     }
+
+    /**
+     * @param rememberMe 로그인 상태 유지를 골랐을 때
+     * @param session 고르지 않았을 때 (기본)
+     */
+    public record RefreshToken(Lifetime rememberMe, Lifetime session) {
+
+        public Lifetime of(boolean rememberMe) {
+            return rememberMe ? this.rememberMe : session;
+        }
+    }
+
+    /**
+     * @param idleTtl 사용(재발급)하지 않으면 만료되는 시간
+     * @param maxTtl 로그인부터 최대 유지 시간. 재발급해도 늘어나지 않는다
+     */
+    public record Lifetime(Duration idleTtl, Duration maxTtl) {}
 }

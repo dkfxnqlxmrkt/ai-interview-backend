@@ -20,11 +20,12 @@ public final class AuthRequests {
             @NotBlank @Size(max = 100) String name,
             @NotBlank @Email @Size(max = 255) String email) {}
 
-    public record Login(@NotBlank String loginId, @NotBlank String password) {}
+    /** {@code rememberMe}(로그인 상태 유지)는 선택이며 생략하면 {@code false}다. Google 코드 교환·연결 확인도 같다. */
+    public record Login(@NotBlank String loginId, @NotBlank String password, Boolean rememberMe) {}
 
     public record Refresh(@NotBlank String refreshToken) {}
 
-    public record OAuth2Token(@NotBlank String code) {}
+    public record OAuth2Token(@NotBlank String code, Boolean rememberMe) {}
 
     public record SendEmailVerification(
             @NotBlank @Email @Size(max = 255) String email) {}
@@ -67,5 +68,5 @@ public final class AuthRequests {
             String newPassword) {}
 
     public record OAuth2Link(
-            @NotBlank String linkToken, @NotBlank String password) {}
+            @NotBlank String linkToken, @NotBlank String password, Boolean rememberMe) {}
 }
