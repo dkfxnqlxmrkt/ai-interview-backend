@@ -30,6 +30,7 @@ public class AuthSchedulingConfig implements SchedulingConfigurer {
     }
 
     private void deleteExpiredRefreshTokens() {
+        // shortcut: 다중 인스턴스면 중복 실행됨(DELETE라 결과는 같음), MSA(AIS-70) 때 전체 스케줄러에 분산 락 적용
         MDC.put(TraceIdFilter.MDC_KEY, TraceIdFilter.newTraceId());
         try {
             tokenService.deleteExpired(LocalDateTime.now());
