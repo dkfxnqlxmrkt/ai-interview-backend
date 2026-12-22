@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.aiinterview.aiinterviewbackend.support.IntegrationTest;
+import com.aiinterview.aiinterviewbackend.support.TestUsers;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -154,6 +155,7 @@ class AdminUserApiIntegrationTest {
 
     private String signup() throws Exception {
         String loginId = "user_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        TestUsers.markEmailVerified(jdbcTemplate, loginId + "@example.com");
         mockMvc.perform(post("/api/v1/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of(

@@ -24,10 +24,12 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
     private final LoginLockProperties loginLockProperties;
+    private final EmailVerificationService emailVerificationService;
 
     /** 존재하지 않는 아이디로 로그인할 때도 비밀번호 비교 시간을 맞추기 위한 더미 해시 */
     private String dummyPasswordHash;
 
+    /** 이메일 인증({@link EmailVerificationService})을 마친 이메일만 가입한다. 인증 기록은 가입과 함께 지운다. */
     @Transactional
     public Long signup(String loginId, String rawPassword, String name, String email) {
         if (credentialRepository.existsByLoginId(loginId)) {
@@ -36,6 +38,7 @@ public class AuthService {
         if (userRepository.existsByEmail(email)) {
             throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
         }
+        emailVerificationService.consumeVerified(email);
         User user = userRepository.save(User.create(name, email));
         credentialRepository.save(new UserCredential(user, loginId, passwordEncoder.encode(rawPassword)));
         return user.getId();
@@ -56,6 +59,16 @@ public class AuthService {
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
         }
 
+        verifyPassword(credential, rawPassword);
+        return tokenService.issue(credential.getUser());
+    }
+
+    /**
+     * 비밀번호를 확인하고 잠금·실패 횟수를 갱신한다. 일반 로그인과 Google 계정 연결 확인({@link OAuth2LinkService})이 같은 실패 횟수를 쓴다.
+     *
+     * <p>호출자 트랜잭션은 {@link BusinessException}에서 롤백하지 않아야 실패 횟수가 남는다.
+     */
+    public void verifyPassword(UserCredential credential, String rawPassword) {
         LocalDateTime now = LocalDateTime.now();
         Long userId = credential.getUser().getId();
         if (credential.releaseExpiredLock(now, loginLockProperties.duration())) {
@@ -76,7 +89,6 @@ public class AuthService {
         }
 
         credential.recordLoginSuccess();
-        return tokenService.issue(credential.getUser());
     }
 
     private String dummyPasswordHash() {

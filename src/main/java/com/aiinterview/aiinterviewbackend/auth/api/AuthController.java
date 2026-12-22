@@ -1,7 +1,9 @@
 package com.aiinterview.aiinterviewbackend.auth.api;
 
 import com.aiinterview.aiinterviewbackend.auth.application.AuthService;
+import com.aiinterview.aiinterviewbackend.auth.application.EmailVerificationService;
 import com.aiinterview.aiinterviewbackend.auth.application.OAuth2AuthorizationCodeService;
+import com.aiinterview.aiinterviewbackend.auth.application.OAuth2LinkService;
 import com.aiinterview.aiinterviewbackend.auth.application.TokenResponse;
 import com.aiinterview.aiinterviewbackend.auth.application.TokenService;
 import jakarta.validation.Valid;
@@ -21,6 +23,21 @@ public class AuthController {
     private final AuthService authService;
     private final TokenService tokenService;
     private final OAuth2AuthorizationCodeService authorizationCodeService;
+    private final EmailVerificationService emailVerificationService;
+    private final OAuth2LinkService linkService;
+
+    /** 가입 인증 코드(6자리)를 메일로 보낸다. */
+    @PostMapping("/email-verifications")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void sendEmailVerification(@Valid @RequestBody AuthRequests.SendEmailVerification request) {
+        emailVerificationService.send(request.email());
+    }
+
+    @PostMapping("/email-verifications/confirm")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void confirmEmailVerification(@Valid @RequestBody AuthRequests.ConfirmEmailVerification request) {
+        emailVerificationService.confirm(request.email(), request.code());
+    }
 
     @PostMapping("/signup")
     @ResponseStatus(HttpStatus.CREATED)
@@ -49,6 +66,12 @@ public class AuthController {
     @PostMapping("/oauth2/token")
     public TokenResponse exchangeOAuth2Code(@Valid @RequestBody AuthRequests.OAuth2Token request) {
         return authorizationCodeService.exchange(request.code());
+    }
+
+    /** Google 로그인 리다이렉트로 받은 연결 대기 토큰과 기존 계정 비밀번호로 Google 계정을 연결하고 토큰을 발급한다. */
+    @PostMapping("/oauth2/link")
+    public TokenResponse linkOAuth2(@Valid @RequestBody AuthRequests.OAuth2Link request) {
+        return linkService.confirm(request.linkToken(), request.password());
     }
 
     public record SignupResponse(Long userId) {}

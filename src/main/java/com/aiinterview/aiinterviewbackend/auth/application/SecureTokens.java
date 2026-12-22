@@ -22,6 +22,11 @@ final class SecureTokens {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
+    /** 숫자 6자리 일회용 코드 (000000~999999) */
+    static String sixDigitCode() {
+        return "%06d".formatted(RANDOM.nextInt(1_000_000));
+    }
+
     /** DB에는 원문 대신 SHA-256 해시(hex 64자)를 저장한다. */
     static String hash(String token) {
         try {

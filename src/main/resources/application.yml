@@ -36,14 +36,17 @@ spring:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
 
-  # 리포트 완료 이메일용 SMTP (app.notification.email.enabled=true일 때만 사용)
+  # SMTP. 가입 인증 코드 메일(항상)과 리포트 완료 이메일(app.notification.email.enabled=true일 때)에 쓴다.
+  # 기본값은 로컬 Mailpit(인증 없는 평문 SMTP). 운영 SMTP는 MAIL_* 환경변수로 넣는다.
   mail:
-    host: ${MAIL_HOST:}
-    port: ${MAIL_PORT:587}
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
     username: ${MAIL_USERNAME:}
     password: ${MAIL_PASSWORD:}
     properties:
-      mail.smtp.auth: true
+      # mail.smtp.auth는 켜지 않는다. 켜면 계정이 없을 때(Mailpit) 연결을 거절한다.
+      # Jakarta Mail은 MAIL_USERNAME·MAIL_PASSWORD가 있으면 서버가 AUTH를 지원할 때 인증한다.
+      # STARTTLS는 서버가 지원할 때만 쓴다(필수 아님).
       mail.smtp.starttls.enable: true
       # SMTP 서버가 응답하지 않을 때 발송 스레드가 오래 묶이지 않도록 제한한다 (ms).
       mail.smtp.connectiontimeout: 5000
@@ -71,6 +74,16 @@ app:
       # Google 로그인 성공/실패 후 리다이렉트할 프론트엔드 주소 (?code= 또는 ?error= 가 붙음)
       redirect-uri: ${OAUTH2_REDIRECT_URI}
       authorization-code-ttl: 60s
+      # 기존 일반 계정 비밀번호 확인을 기다리는 Google 연결 대기 토큰 유효 기간 (?linkToken=, 설계 문서 3-2의 1-7)
+      link-token-ttl: 10m
+    email-verification:
+      # 가입 이메일 인증 (설계 문서 3-2의 1-6). 코드 유효 시간, 코드당 입력 실패 허용 횟수, 재발송 간격, 인증 후 가입 가능 시간
+      code-ttl: 10m
+      max-failed-attempts: 5
+      resend-interval: 60s
+      verified-ttl: 30m
+      # 인증 메일 보낸 사람. .env(properties)로 읽을 때는 relaxed binding이 되지 않으므로 키를 플레이스홀더로 받는다.
+      from: ${MAIL_FROM:no-reply@ai-interview.localhost}
     login-lock:
       # 일반 로그인 연속 실패 허용 횟수. 이 횟수에 도달하면 계정을 잠근다.
       max-failed-attempts: 5

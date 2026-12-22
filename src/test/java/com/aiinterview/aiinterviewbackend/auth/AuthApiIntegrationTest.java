@@ -9,12 +9,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.aiinterview.aiinterviewbackend.support.IntegrationTest;
+import com.aiinterview.aiinterviewbackend.support.TestUsers;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.JsonNode;
@@ -28,6 +30,9 @@ class AuthApiIntegrationTest {
 
     @Autowired
     JsonMapper jsonMapper;
+
+    @Autowired
+    JdbcTemplate jdbcTemplate;
 
     @Test
     void 회원가입_로그인_후_내_정보를_조회한다() throws Exception {
@@ -158,6 +163,7 @@ class AuthApiIntegrationTest {
     }
 
     private ResultActions signup(String loginId, String password, String email) throws Exception {
+        TestUsers.markEmailVerified(jdbcTemplate, email);
         return mockMvc.perform(post("/api/v1/auth/signup")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json(Map.of("loginId", loginId, "password", password, "name", "테스터", "email", email))));
