@@ -35,6 +35,37 @@ public final class AuthRequests {
             @NotBlank @Pattern(regexp = "^[0-9]{6}$", message = "숫자 6자리여야 합니다.")
             String code) {}
 
+    public record RequestLoginId(
+            @NotBlank @Email @Size(max = 255) String email) {}
+
+    public record RequestPasswordReset(
+            @NotBlank @Size(max = 50) String loginId,
+            @NotBlank @Email @Size(max = 255) String email) {}
+
+    /** 아이디 찾기·비밀번호 재설정 코드 확인. 형식은 가입 인증과 같다. */
+    public record ConfirmCode(
+            @NotBlank @Email @Size(max = 255) String email,
+
+            @NotBlank @Pattern(regexp = "^[0-9]{6}$", message = "숫자 6자리여야 합니다.")
+            String code) {}
+
+    /** 새 비밀번호 규칙은 가입과 같다. */
+    public record CompletePasswordReset(
+            @NotBlank @Email @Size(max = 255) String email,
+
+            @NotBlank @Pattern(regexp = "^[0-9]{6}$", message = "숫자 6자리여야 합니다.")
+            String code,
+
+            @NotBlank @Size(min = 8, max = 64, message = "8~64자여야 합니다.")
+            String newPassword) {}
+
+    /** 새 비밀번호 규칙은 가입과 같다. */
+    public record ChangePassword(
+            @NotBlank String currentPassword,
+
+            @NotBlank @Size(min = 8, max = 64, message = "8~64자여야 합니다.")
+            String newPassword) {}
+
     public record OAuth2Link(
             @NotBlank String linkToken, @NotBlank String password) {}
 }

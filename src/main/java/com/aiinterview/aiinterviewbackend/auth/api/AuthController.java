@@ -1,5 +1,6 @@
 package com.aiinterview.aiinterviewbackend.auth.api;
 
+import com.aiinterview.aiinterviewbackend.auth.application.AccountRecoveryService;
 import com.aiinterview.aiinterviewbackend.auth.application.AuthService;
 import com.aiinterview.aiinterviewbackend.auth.application.EmailVerificationService;
 import com.aiinterview.aiinterviewbackend.auth.application.OAuth2AuthorizationCodeService;
@@ -25,6 +26,7 @@ public class AuthController {
     private final OAuth2AuthorizationCodeService authorizationCodeService;
     private final EmailVerificationService emailVerificationService;
     private final OAuth2LinkService linkService;
+    private final AccountRecoveryService accountRecoveryService;
 
     /** 가입 인증 코드(6자리)를 메일로 보낸다. */
     @PostMapping("/email-verifications")
@@ -37,6 +39,37 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void confirmEmailVerification(@Valid @RequestBody AuthRequests.ConfirmEmailVerification request) {
         emailVerificationService.confirm(request.email(), request.code());
+    }
+
+    /** 아이디 찾기 코드 요청. 가입하지 않은 이메일도 같은 응답이다(메일만 보내지 않음). */
+    @PostMapping("/login-id-recovery")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void requestLoginId(@Valid @RequestBody AuthRequests.RequestLoginId request) {
+        accountRecoveryService.requestLoginId(request.email());
+    }
+
+    @PostMapping("/login-id-recovery/confirm")
+    public AccountRecoveryService.LoginIdResult confirmLoginId(@Valid @RequestBody AuthRequests.ConfirmCode request) {
+        return accountRecoveryService.confirmLoginId(request.email(), request.code());
+    }
+
+    /** 비밀번호 재설정 코드 요청. 아이디·이메일이 같은 계정이 아니어도 같은 응답이다(메일만 보내지 않음). */
+    @PostMapping("/password-reset")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void requestPasswordReset(@Valid @RequestBody AuthRequests.RequestPasswordReset request) {
+        accountRecoveryService.requestPasswordReset(request.loginId(), request.email());
+    }
+
+    @PostMapping("/password-reset/confirm")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void confirmPasswordReset(@Valid @RequestBody AuthRequests.ConfirmCode request) {
+        accountRecoveryService.confirmPasswordReset(request.email(), request.code());
+    }
+
+    @PostMapping("/password-reset/complete")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void completePasswordReset(@Valid @RequestBody AuthRequests.CompletePasswordReset request) {
+        accountRecoveryService.completePasswordReset(request.email(), request.code(), request.newPassword());
     }
 
     @PostMapping("/signup")

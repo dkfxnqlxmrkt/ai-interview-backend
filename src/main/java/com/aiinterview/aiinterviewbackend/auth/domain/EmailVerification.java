@@ -2,6 +2,8 @@ package com.aiinterview.aiinterviewbackend.auth.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -13,7 +15,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 가입 이메일 인증 코드. 이메일당 1행이며 코드는 해시로만 저장한다. 가입하면 삭제한다. (설계 문서 3-2의 1-6)
+ * 이메일 인증 코드. 이메일·용도당 1행이며 코드는 해시로만 저장한다. 가입·아이디 확인·비밀번호 재설정을 마치면 삭제한다. (설계 문서 3-2의
+ * 1-6, 1-8)
  *
  * <p>행은 {@link EmailVerificationRepository#insertIfAbsent}로 만들고 {@link #reissue}로 채운다.
  */
@@ -28,8 +31,12 @@ public class EmailVerification {
     @Column(name = "idx")
     private Long id;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false)
     private String email;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private VerificationPurpose purpose;
 
     @Column(name = "code_hash", nullable = false, length = 64)
     private String codeHash;

@@ -1,5 +1,7 @@
 package com.aiinterview.aiinterviewbackend.user.api;
 
+import com.aiinterview.aiinterviewbackend.auth.api.AuthRequests;
+import com.aiinterview.aiinterviewbackend.auth.application.AuthService;
 import com.aiinterview.aiinterviewbackend.user.application.UserProfile;
 import com.aiinterview.aiinterviewbackend.user.application.UserService;
 import com.aiinterview.aiinterviewbackend.user.domain.User;
@@ -13,12 +15,15 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -27,6 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserController {
 
     private final UserService userService;
+    private final AuthService authService;
 
     @GetMapping
     public UserResponse getMe(@AuthenticationPrincipal Jwt jwt) {
@@ -38,6 +44,14 @@ public class UserController {
     public UserResponse updateMe(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody UpdateRequest request) {
         return UserResponse.from(userService.updateProfile(
                 userId(jwt), request.name(), request.phoneNumber(), request.birthDate(), request.gender()));
+    }
+
+    /** 비밀번호 변경. 바꾸면 Refresh Token이 모두 폐기되어 다시 로그인해야 한다. (Confluence 3-2 문서 1-8) */
+    @PutMapping("/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(
+            @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody AuthRequests.ChangePassword request) {
+        authService.changePassword(userId(jwt), request.currentPassword(), request.newPassword());
     }
 
     private Long userId(Jwt jwt) {
@@ -104,7 +118,10 @@ public class UserController {
         }
     }
 
-    /** @param oauthConnections 소셜 연동 목록. 연동일 오름차순, 없으면 빈 배열 */
+    /**
+     * @param hasPassword 일반 로그인 비밀번호가 있으면 true. Google로만 가입한 계정은 false(비밀번호 변경 메뉴를 숨긴다)
+     * @param oauthConnections 소셜 연동 목록. 연동일 오름차순, 없으면 빈 배열
+     */
     public record UserResponse(
             Long userId,
             String name,
@@ -114,6 +131,7 @@ public class UserController {
             String gender,
             String role,
             LocalDateTime createdAt,
+            boolean hasPassword,
             List<UserProfile.OAuthConnection> oauthConnections) {
 
         static UserResponse from(UserProfile profile) {
@@ -127,6 +145,7 @@ public class UserController {
                     user.getGender(),
                     user.getRole().name(),
                     user.getCreatedAt(),
+                    profile.hasPassword(),
                     profile.oauthConnections());
         }
     }

@@ -37,6 +37,7 @@ public final class Contracts {
     // REST·SSE
     public static final String REST_TOKEN = "rest/auth/token.response.schema.json";
     public static final String REST_SIGNUP = "rest/auth/signup.response.schema.json";
+    public static final String REST_LOGIN_ID_RECOVERY = "rest/auth/login-id-recovery.response.schema.json";
     public static final String REST_ME = "rest/users/me.response.schema.json";
     public static final String REST_CREATE_SESSION = "rest/interviews/create-session.response.schema.json";
     public static final String REST_NEXT_QUESTION = "rest/interviews/next-question.response.schema.json";

@@ -24,4 +24,12 @@ public interface UserCredentialRepository extends JpaRepository<UserCredential, 
     List<UserCredential> findAllByUserIds(@Param("userIds") Collection<Long> userIds);
 
     boolean existsByLoginId(String loginId);
+
+    boolean existsByUserId(Long userId);
+
+    @Query("select c from UserCredential c join fetch c.user where c.loginId = :loginId")
+    Optional<UserCredential> findByLoginId(@Param("loginId") String loginId);
+
+    @Query("select c from UserCredential c where c.user.id = :userId")
+    Optional<UserCredential> findByUserId(@Param("userId") Long userId);
 }

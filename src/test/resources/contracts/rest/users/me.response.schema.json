@@ -4,7 +4,7 @@
   "title": "내 프로필 응답 200",
   "description": "GET · PATCH /api/v1/users/me",
   "x-source": [
-    "Confluence 3-2 문서 1-5",
+    "Confluence 3-2 문서 1-5, 1-8",
     "backend UserController.UserResponse, UserProfile"
   ],
   "type": "object",
@@ -17,6 +17,7 @@
     "gender",
     "role",
     "createdAt",
+    "hasPassword",
     "oauthConnections"
   ],
   "properties": {
@@ -66,6 +67,10 @@
       "type": "string",
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?$",
       "description": "오프셋 없는 ISO-8601 LocalDateTime (예: 2026-12-03T11:20:00)"
+    },
+    "hasPassword": {
+      "type": "boolean",
+      "description": "일반 로그인 비밀번호가 있으면 true. Google로만 가입한 계정은 false(마이페이지 비밀번호 변경 메뉴를 숨김, 3-2 문서 1-8)"
     },
     "oauthConnections": {
       "type": "array",
