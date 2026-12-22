@@ -26,8 +26,9 @@ public record JwtProperties(String secret, String issuer, Duration accessTokenTt
     /**
      * @param rememberMe 로그인 상태 유지를 골랐을 때
      * @param session 고르지 않았을 때 (기본)
+     * @param reuseGrace 재발급으로 교체된 직전 토큰을 다시 받아도 재사용으로 보지 않는 시간
      */
-    public record RefreshToken(Lifetime rememberMe, Lifetime session) {
+    public record RefreshToken(Lifetime rememberMe, Lifetime session, Duration reuseGrace) {
 
         public Lifetime of(boolean rememberMe) {
             return rememberMe ? this.rememberMe : session;

@@ -6,26 +6,32 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.aiinterview.aiinterviewbackend.auth.api.RefreshTokenCookies;
 import com.aiinterview.aiinterviewbackend.auth.application.TokenService;
 import com.aiinterview.aiinterviewbackend.support.IntegrationTest;
+import com.aiinterview.aiinterviewbackend.support.RefreshCookies;
 import com.aiinterview.aiinterviewbackend.support.TestUsers;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Refresh Token 유지 시간(미사용 만료·최대 기한)과 만료 토큰 정리 (설계 문서 3-2의 1-1, AIS-86).
+ * Refresh Token 유지 시간(미사용 만료·최대 기한), 쿠키, 재사용 유예, 만료 토큰 정리 (설계 문서 3-2의 1-1, AIS-86).
  *
  * <p>시간은 DB 값을 직접 당겨 흐른 것으로 만든다. {@code expires_at <= max_expires_at} CHECK가 있으므로 최대 기한을 당기면 미사용 만료도 같이 당긴다.
  */
@@ -128,10 +134,129 @@ class RefreshTokenLifetimeIntegrationTest {
         assertThat(exists(expired)).isFalse();
         assertThat(exists(rotated)).isTrue();
         assertThat(exists(current)).isTrue();
+        expireReuseGrace(rotated);
         refresh(rotated)
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
         refresh(current).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 유지하면_최대_기한까지_남은_초를_Max_Age로_주는_HttpOnly_쿠키다() throws Exception {
+        String setCookie = setCookie(loginResult(signup(), true));
+
+        assertThat(setCookie)
+                .startsWith(RefreshTokenCookies.NAME + "=")
+                .contains("Path=/api/v1/auth", "HttpOnly", "Secure", "SameSite=Strict");
+        assertThat(maxAge(setCookie)).isCloseTo(Duration.ofDays(7).toSeconds(), within(5L));
+    }
+
+    @Test
+    void 유지하지_않으면_Max_Age가_없는_세션_쿠키다() throws Exception {
+        String setCookie = setCookie(loginResult(signup(), false));
+
+        assertThat(setCookie)
+                .startsWith(RefreshTokenCookies.NAME + "=")
+                .contains("Path=/api/v1/auth", "HttpOnly", "Secure", "SameSite=Strict")
+                .doesNotContain("Max-Age", "Expires");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void 재발급도_같은_규칙으로_쿠키를_다시_심는다(boolean rememberMe) throws Exception {
+        String first = login(signup(), rememberMe);
+        jdbcTemplate.update(
+                "UPDATE refresh_tokens SET expires_at = NOW() + INTERVAL '1 minute',"
+                        + " max_expires_at = NOW() + INTERVAL '1 minute' WHERE token_hash = " + HASH,
+                first);
+
+        MvcResult result = refresh(first)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.refreshToken").doesNotExist())
+                .andReturn();
+
+        String setCookie = setCookie(result);
+        assertThat(setCookie).contains("HttpOnly", "SameSite=Strict", "Path=/api/v1/auth");
+        if (rememberMe) {
+            assertThat(maxAge(setCookie)).isBetween(50L, 60L);
+        } else {
+            assertThat(setCookie).doesNotContain("Max-Age");
+        }
+    }
+
+    @Test
+    void 유예_안에_다시_온_직전_토큰은_새_토큰을_받고_이미_받은_토큰도_그대로_쓸_수_있다() throws Exception {
+        String first = login(signup(), true);
+        String second = refreshOk(first);
+
+        String again = refreshOk(first);
+
+        assertThat(again).isNotEqualTo(second);
+        assertThat(row(again).rememberMe()).isTrue();
+        assertThat(row(again).maxExpiresAt()).isEqualTo(row(first).maxExpiresAt());
+        refreshOk(second);
+        refreshOk(again);
+    }
+
+    @Test
+    void 유예가_지난_직전_토큰은_전체_폐기한다() throws Exception {
+        String first = login(signup(), false);
+        String second = refreshOk(first);
+        expireReuseGrace(first);
+
+        refresh(first)
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
+        refresh(second).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 두_단계_이전_토큰은_유예_안이어도_전체_폐기한다() throws Exception {
+        String first = login(signup(), false);
+        String second = refreshOk(first);
+        String third = refreshOk(second);
+
+        refresh(first)
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
+        refresh(third).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 로그아웃으로_폐기된_토큰은_전체_폐기한다() throws Exception {
+        Long userId = signup();
+        String loggedOut = login(userId, false);
+        String otherDevice = login(userId, false);
+        mockMvc.perform(post("/api/v1/auth/logout").cookie(RefreshCookies.of(loggedOut)))
+                .andExpect(status().isNoContent());
+
+        refresh(loggedOut).andExpect(status().isUnauthorized());
+        refresh(otherDevice).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 다음_토큰이_로그아웃됐으면_유예_안의_직전_토큰도_전체_폐기한다() throws Exception {
+        Long userId = signup();
+        String first = login(userId, false);
+        String second = refreshOk(first);
+        String otherDevice = login(userId, false);
+        mockMvc.perform(post("/api/v1/auth/logout").cookie(RefreshCookies.of(second)))
+                .andExpect(status().isNoContent());
+
+        refresh(first).andExpect(status().isUnauthorized());
+        refresh(otherDevice).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 유예_안이어도_미사용_만료가_지난_직전_토큰은_거절한다() throws Exception {
+        String first = login(signup(), false);
+        refreshOk(first);
+        jdbcTemplate.update(
+                "UPDATE refresh_tokens SET expires_at = NOW() - INTERVAL '1 second' WHERE token_hash = " + HASH, first);
+
+        refresh(first)
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
     }
 
     /** 토큰 원문으로 행을 찾는다. 서버는 SHA-256 hex만 저장한다. */
@@ -175,34 +300,48 @@ class RefreshTokenLifetimeIntegrationTest {
     }
 
     private String login(Long userId, Boolean rememberMe) throws Exception {
+        return RefreshCookies.value(loginResult(userId, rememberMe));
+    }
+
+    private MvcResult loginResult(Long userId, Boolean rememberMe) throws Exception {
         String loginId = jdbcTemplate.queryForObject(
                 "SELECT login_id FROM user_credentials WHERE user_idx = ?", String.class, userId);
         Map<String, Object> request = new HashMap<>(Map.of("loginId", loginId, "password", PASSWORD));
         if (rememberMe != null) {
             request.put("rememberMe", rememberMe);
         }
-        String body = mockMvc.perform(post("/api/v1/auth/login")
+        return mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(jsonMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
-                .andReturn()
-                .getResponse()
-                .getContentAsString();
-        return jsonMapper.readTree(body).get("refreshToken").asString();
+                .andExpect(jsonPath("$.accessToken").isString())
+                .andExpect(jsonPath("$.refreshToken").doesNotExist())
+                .andReturn();
     }
 
     private String refreshOk(String refreshToken) throws Exception {
-        String body = refresh(refreshToken)
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse()
-                .getContentAsString();
-        return jsonMapper.readTree(body).get("refreshToken").asString();
+        return RefreshCookies.value(
+                refresh(refreshToken).andExpect(status().isOk()).andReturn());
     }
 
     private ResultActions refresh(String refreshToken) throws Exception {
-        return mockMvc.perform(post("/api/v1/auth/refresh")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(jsonMapper.writeValueAsString(Map.of("refreshToken", refreshToken))));
+        return mockMvc.perform(post("/api/v1/auth/refresh").cookie(RefreshCookies.of(refreshToken)));
+    }
+
+    /** 재발급으로 교체된 시각을 재사용 유예(10초)보다 앞으로 당긴다. */
+    private void expireReuseGrace(String refreshToken) {
+        jdbcTemplate.update(
+                "UPDATE refresh_tokens SET revoked_at = revoked_at - INTERVAL '1 minute' WHERE token_hash = " + HASH,
+                refreshToken);
+    }
+
+    private static String setCookie(MvcResult result) {
+        return result.getResponse().getHeader(HttpHeaders.SET_COOKIE);
+    }
+
+    private static long maxAge(String setCookie) {
+        Matcher matcher = Pattern.compile("Max-Age=(\\d+)").matcher(setCookie);
+        assertThat(matcher.find()).as("Max-Age in %s", setCookie).isTrue();
+        return Long.parseLong(matcher.group(1));
     }
 }

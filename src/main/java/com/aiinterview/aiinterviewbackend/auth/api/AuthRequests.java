@@ -23,8 +23,6 @@ public final class AuthRequests {
     /** {@code rememberMe}(로그인 상태 유지)는 선택이며 생략하면 {@code false}다. Google 코드 교환·연결 확인도 같다. */
     public record Login(@NotBlank String loginId, @NotBlank String password, Boolean rememberMe) {}
 
-    public record Refresh(@NotBlank String refreshToken) {}
-
     public record OAuth2Token(@NotBlank String code, Boolean rememberMe) {}
 
     public record SendEmailVerification(

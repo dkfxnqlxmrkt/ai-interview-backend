@@ -31,7 +31,7 @@ contracts/
 | `ai-worker/questions-first.request/response` | `POST /ai/v1/questions/first` | backend → worker / worker → backend |
 | `ai-worker/questions-next.request/response` | `POST /ai/v1/questions/next` | backend → worker / worker → backend |
 | `ai-worker/error.response` | AI Worker 4xx·5xx 본문 | worker → backend (backend는 본문을 읽지 않음) |
-| `rest/auth/token.response` | login·refresh·oauth2/token·oauth2/link 200 | backend → frontend |
+| `rest/auth/token.response` | login·refresh·oauth2/token·oauth2/link 200 본문. Refresh Token은 본문에 없고 `Set-Cookie: ais_refresh_token`(HttpOnly)으로만 준다(3-2 문서 1-1, 헤더라 스키마 밖) | backend → frontend |
 | `rest/auth/signup.response` | signup 201 | backend → frontend |
 | `rest/auth/login-id-recovery.response` | `POST /api/v1/auth/login-id-recovery/confirm` 200 | backend → frontend |
 | `rest/users/me.response` | `GET`·`PATCH /api/v1/users/me` 200 | backend → frontend |

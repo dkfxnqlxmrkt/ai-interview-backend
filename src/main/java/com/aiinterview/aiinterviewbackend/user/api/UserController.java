@@ -1,10 +1,12 @@
 package com.aiinterview.aiinterviewbackend.user.api;
 
 import com.aiinterview.aiinterviewbackend.auth.api.AuthRequests;
+import com.aiinterview.aiinterviewbackend.auth.api.RefreshTokenCookies;
 import com.aiinterview.aiinterviewbackend.auth.application.AuthService;
 import com.aiinterview.aiinterviewbackend.user.application.UserProfile;
 import com.aiinterview.aiinterviewbackend.user.application.UserService;
 import com.aiinterview.aiinterviewbackend.user.domain.User;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Past;
@@ -33,6 +35,7 @@ public class UserController {
 
     private final UserService userService;
     private final AuthService authService;
+    private final RefreshTokenCookies cookies;
 
     @GetMapping
     public UserResponse getMe(@AuthenticationPrincipal Jwt jwt) {
@@ -46,12 +49,15 @@ public class UserController {
                 userId(jwt), request.name(), request.phoneNumber(), request.birthDate(), request.gender()));
     }
 
-    /** 비밀번호 변경. 바꾸면 Refresh Token이 모두 폐기되어 다시 로그인해야 한다. (Confluence 3-2 문서 1-8) */
+    /** 비밀번호 변경. 바꾸면 Refresh Token이 모두 폐기되어 다시 로그인해야 하므로 쿠키도 지운다. (Confluence 3-2 문서 1-8) */
     @PutMapping("/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changePassword(
-            @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody AuthRequests.ChangePassword request) {
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody AuthRequests.ChangePassword request,
+            HttpServletResponse response) {
         authService.changePassword(userId(jwt), request.currentPassword(), request.newPassword());
+        cookies.clear(response);
     }
 
     private Long userId(Jwt jwt) {

@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.aiinterview.aiinterviewbackend.auth.application.OAuth2AuthorizationCodeService;
 import com.aiinterview.aiinterviewbackend.support.Contracts;
 import com.aiinterview.aiinterviewbackend.support.IntegrationTest;
+import com.aiinterview.aiinterviewbackend.support.RefreshCookies;
 import com.aiinterview.aiinterviewbackend.support.TestUsers;
 import com.aiinterview.aiinterviewbackend.support.WireMockConfiguration;
 import com.aiinterview.aiinterviewbackend.user.domain.UserRepository;
@@ -28,6 +29,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -91,14 +93,15 @@ class RestContractIntegrationTest {
                 status().isCreated(),
                 Contracts.REST_SIGNUP);
         userId = signup.get("userId").asLong();
-        JsonNode token = perform(
-                post("/api/v1/auth/login")
+        MvcResult login = mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("loginId", loginId, "password", PASSWORD))),
-                status().isOk(),
-                Contracts.REST_TOKEN);
-        authorization = "Bearer " + token.get("accessToken").asString();
-        refreshToken = token.get("refreshToken").asString();
+                        .content(json(Map.of("loginId", loginId, "password", PASSWORD))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String body = login.getResponse().getContentAsString();
+        Contracts.assertValid(Contracts.REST_TOKEN, body);
+        authorization = "Bearer " + jsonMapper.readTree(body).get("accessToken").asString();
+        refreshToken = RefreshCookies.value(login);
     }
 
     // ---------- 인증 ----------
@@ -106,9 +109,7 @@ class RestContractIntegrationTest {
     @Test
     void 토큰_재발급과_OAuth_코드_교환_응답() throws Exception {
         perform(
-                post("/api/v1/auth/refresh")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("refreshToken", refreshToken))),
+                post("/api/v1/auth/refresh").cookie(RefreshCookies.of(refreshToken)),
                 status().isOk(),
                 Contracts.REST_TOKEN);
 
