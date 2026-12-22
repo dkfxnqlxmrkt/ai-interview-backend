@@ -3,6 +3,7 @@ package com.aiinterview.aiinterviewbackend.global.error;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -24,7 +25,13 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleBusiness(BusinessException e, HttpServletRequest request) {
         ErrorCode errorCode = e.getErrorCode();
         log.info("Business exception: {}", errorCode);
-        return toResponse(ErrorResponse.of(errorCode, request.getRequestURI()));
+        ErrorResponse body = ErrorResponse.of(errorCode, request.getRequestURI());
+        if (e instanceof RetryAfterException retryAfter) {
+            return ResponseEntity.status(body.status())
+                    .header(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfter.getRetryAfterSeconds()))
+                    .body(body);
+        }
+        return toResponse(body);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

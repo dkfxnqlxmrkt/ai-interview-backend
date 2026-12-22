@@ -1,24 +1,36 @@
 package com.aiinterview.aiinterviewbackend.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.aiinterview.aiinterviewbackend.support.IntegrationTest;
 import com.aiinterview.aiinterviewbackend.support.TestUsers;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.MailSendException;
@@ -139,9 +151,17 @@ class EmailVerificationIntegrationTest {
         send(email).andExpect(status().isNoContent());
         String first = lastSentCode();
 
-        send(email)
+        String retryAfter = mockMvc.perform(post("/api/v1/auth/email-verifications")
+                        .header(HttpHeaders.ORIGIN, "http://localhost:5173")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(Map.of("email", email))))
                 .andExpect(status().isTooManyRequests())
-                .andExpect(jsonPath("$.code").value("EMAIL_VERIFICATION_TOO_FREQUENT"));
+                .andExpect(jsonPath("$.code").value("EMAIL_VERIFICATION_TOO_FREQUENT"))
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, containsString("Retry-After")))
+                .andReturn()
+                .getResponse()
+                .getHeader(HttpHeaders.RETRY_AFTER);
+        assertThat(Integer.parseInt(retryAfter)).as("재발송까지 남은 초").isBetween(1, 60);
 
         jdbcTemplate.update(
                 "UPDATE email_verifications SET sent_at = NOW() - INTERVAL '61 seconds' WHERE email = ?", email);
@@ -153,6 +173,43 @@ class EmailVerificationIntegrationTest {
             confirm(email, first).andExpect(jsonPath("$.code").value("INVALID_VERIFICATION_CODE"));
         }
         confirm(email, second).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void 같은_이메일로_동시에_요청해도_메일은_한_번만_보내고_나머지는_429다() throws Exception {
+        // 발송을 늦춰 다른 요청이 앞 요청의 트랜잭션과 겹치게 한다.
+        doAnswer(invocation -> {
+                    Thread.sleep(300);
+                    return null;
+                })
+                .when(mailSender)
+                .send(any(SimpleMailMessage.class));
+        int requests = 5;
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(requests);
+        try {
+            List<Future<Integer>> results = new ArrayList<>();
+            for (int i = 0; i < requests; i++) {
+                results.add(executor.submit(() -> {
+                    start.await();
+                    return send(email).andReturn().getResponse().getStatus();
+                }));
+            }
+            start.countDown();
+            List<Integer> statuses = new ArrayList<>();
+            for (Future<Integer> result : results) {
+                statuses.add(result.get(30, TimeUnit.SECONDS));
+            }
+
+            assertThat(statuses)
+                    .containsOnlyOnce(204)
+                    .filteredOn(code -> code != 204)
+                    .containsOnly(429);
+        } finally {
+            executor.shutdownNow();
+        }
+        verify(mailSender, times(1)).send(any(SimpleMailMessage.class));
+        assertThat(verificationCount(email)).isOne();
     }
 
     @Test

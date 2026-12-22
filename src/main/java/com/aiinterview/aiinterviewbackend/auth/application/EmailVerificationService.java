@@ -4,6 +4,7 @@ import com.aiinterview.aiinterviewbackend.auth.domain.EmailVerification;
 import com.aiinterview.aiinterviewbackend.auth.domain.EmailVerificationRepository;
 import com.aiinterview.aiinterviewbackend.global.error.BusinessException;
 import com.aiinterview.aiinterviewbackend.global.error.ErrorCode;
+import com.aiinterview.aiinterviewbackend.global.error.RetryAfterException;
 import com.aiinterview.aiinterviewbackend.user.domain.UserRepository;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -38,27 +39,23 @@ public class EmailVerificationService {
     /**
      * 새 6자리 코드를 저장하고 메일로 보낸다. 발송에 실패하면 저장도 롤백되어 바로 다시 요청할 수 있다.
      *
-     * <p>shortcut: 같은 이메일의 첫 요청이 동시에 오면 한쪽이 UNIQUE 위반(500)으로 끝난다. 사용자 재시도로 충분해 막지 않는다.
+     * <p>같은 이메일의 요청은 행 잠금으로 한 줄로 세운다. 동시에 와도 메일은 한 번만 나가고 나머지는 재발송 간격 위반(429)이다.
      */
     @Transactional
     public void send(String email) {
         if (userRepository.existsByEmail(email)) {
             throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
         }
+        repository.insertIfAbsent(email);
+        EmailVerification verification = repository.findByEmailForUpdate(email).orElseThrow();
+        // 잠금을 기다리는 동안 앞 요청이 보냈을 수 있으므로 잠근 뒤 시각으로 판단한다.
         LocalDateTime now = LocalDateTime.now();
+        long retryAfter = verification.secondsUntilResend(now, properties.resendInterval());
+        if (retryAfter > 0) {
+            throw new RetryAfterException(ErrorCode.EMAIL_VERIFICATION_TOO_FREQUENT, retryAfter);
+        }
         String code = SecureTokens.sixDigitCode();
-        String codeHash = hash(email, code);
-        LocalDateTime expiresAt = now.plus(properties.codeTtl());
-        repository
-                .findByEmailForUpdate(email)
-                .ifPresentOrElse(
-                        verification -> {
-                            if (!verification.canResend(now, properties.resendInterval())) {
-                                throw new BusinessException(ErrorCode.EMAIL_VERIFICATION_TOO_FREQUENT);
-                            }
-                            verification.reissue(codeHash, now, expiresAt);
-                        },
-                        () -> repository.save(new EmailVerification(email, codeHash, now, expiresAt)));
+        verification.reissue(hash(email, code), now, now.plus(properties.codeTtl()));
         sendMail(email, code);
     }
 
