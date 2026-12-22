@@ -38,7 +38,7 @@ public class OAuth2LinkService {
      * <p>실패 횟수·토큰 삭제는 예외를 던지더라도 커밋되어야 하므로 {@link BusinessException}에서는 롤백하지 않는다.
      */
     @Transactional(noRollbackFor = BusinessException.class)
-    public TokenResponse confirm(String linkToken, String rawPassword) {
+    public TokenResponse confirm(String linkToken, String rawPassword, boolean rememberMe) {
         OAuth2LinkRequest request = linkRequestRepository
                 .findByTokenHashForUpdate(SecureTokens.hash(linkToken))
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_OAUTH2_LINK_TOKEN));
@@ -65,6 +65,6 @@ public class OAuth2LinkService {
                 "OAuth2 account connected after password check. userId={}, provider={}",
                 user.getId(),
                 request.getProvider().getName());
-        return tokenService.issue(user);
+        return tokenService.issue(user, rememberMe);
     }
 }

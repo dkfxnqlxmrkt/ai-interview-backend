@@ -69,7 +69,15 @@ app:
       secret: ${JWT_SECRET}
       issuer: ai-interview
       access-token-ttl: 30m
-      refresh-token-ttl: 14d
+      # Refresh Token 유지 시간 (설계 문서 3-2의 1-1). 로그인 때 rememberMe로 고르고 재발급해도 최대 기한은 늘지 않는다.
+      # idle-ttl: 사용하지 않으면 만료되는 시간, max-ttl: 로그인부터 최대 유지 시간
+      refresh-token:
+        remember-me:
+          idle-ttl: 1d
+          max-ttl: 7d
+        session:
+          idle-ttl: 2h
+          max-ttl: 12h
     oauth2:
       # Google 로그인 성공/실패 후 리다이렉트할 프론트엔드 주소 (?code= 또는 ?error= 가 붙음)
       redirect-uri: ${OAUTH2_REDIRECT_URI}

@@ -23,11 +23,23 @@ public class TokenService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final JwtProperties properties;
 
+    /** 로그인(일반·Google 코드 교환·Google 연결 확인) 때 토큰을 발급한다. 최대 기한은 지금부터 센다. */
     @Transactional
-    public TokenResponse issue(User user) {
+    public TokenResponse issue(User user, boolean rememberMe) {
+        return issue(
+                user,
+                rememberMe,
+                LocalDateTime.now()
+                        .plus(properties.refreshToken().of(rememberMe).maxTtl()));
+    }
+
+    private TokenResponse issue(User user, boolean rememberMe, LocalDateTime maxExpiresAt) {
         String refreshToken = SecureTokens.generate();
-        LocalDateTime expiresAt = LocalDateTime.now().plus(properties.refreshTokenTtl());
-        refreshTokenRepository.save(new RefreshToken(user, SecureTokens.hash(refreshToken), expiresAt));
+        LocalDateTime idleExpiresAt = LocalDateTime.now()
+                .plus(properties.refreshToken().of(rememberMe).idleTtl());
+        LocalDateTime expiresAt = idleExpiresAt.isBefore(maxExpiresAt) ? idleExpiresAt : maxExpiresAt;
+        refreshTokenRepository.save(
+                new RefreshToken(user, SecureTokens.hash(refreshToken), rememberMe, expiresAt, maxExpiresAt));
         return TokenResponse.bearer(
                 accessTokenIssuer.issue(user),
                 refreshToken,
@@ -35,7 +47,7 @@ public class TokenService {
     }
 
     /**
-     * Refresh Token을 교체(rotation)하고 새 토큰 쌍을 발급한다.
+     * Refresh Token을 교체(rotation)하고 새 토큰 쌍을 발급한다. 새 토큰은 유지 여부와 최대 기한을 이어받는다.
      *
      * <p>이미 폐기된 토큰이 다시 사용되면 탈취로 보고 해당 사용자의 모든 Refresh Token을 폐기한다.
      * 이 폐기는 예외를 던지더라도 커밋되어야 하므로 {@link BusinessException}에서는 롤백하지 않는다.
@@ -58,7 +70,7 @@ public class TokenService {
         }
 
         token.revoke(now);
-        return issue(token.getUser());
+        return issue(token.getUser(), token.isRememberMe(), token.getMaxExpiresAt());
     }
 
     /** 로그아웃. 존재하지 않거나 이미 폐기된 토큰이어도 성공으로 처리한다. */
@@ -67,5 +79,13 @@ public class TokenService {
         refreshTokenRepository
                 .findByTokenHashForUpdate(SecureTokens.hash(rawRefreshToken))
                 .ifPresent(token -> token.revoke(LocalDateTime.now()));
+    }
+
+    /** 미사용 만료가 지난 Refresh Token을 지운다. 여러 인스턴스에서 겹쳐 실행돼도 DELETE라 무해하다. */
+    @Transactional
+    public int deleteExpired(LocalDateTime now) {
+        int deleted = refreshTokenRepository.deleteExpired(now);
+        log.info("Expired refresh tokens deleted. count={}", deleted);
+        return deleted;
     }
 }

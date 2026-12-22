@@ -36,7 +36,7 @@ public class OAuth2AuthorizationCodeService {
 
     /** 코드는 한 번만 사용할 수 있으며, 교환에 성공하거나 만료되면 삭제된다. */
     @Transactional(noRollbackFor = BusinessException.class)
-    public TokenResponse exchange(String code) {
+    public TokenResponse exchange(String code, boolean rememberMe) {
         OAuth2AuthorizationCode authorizationCode = codeRepository
                 .findByCodeHashForUpdate(SecureTokens.hash(code))
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_AUTHORIZATION_CODE));
@@ -44,6 +44,6 @@ public class OAuth2AuthorizationCodeService {
         if (authorizationCode.isExpired(LocalDateTime.now())) {
             throw new BusinessException(ErrorCode.INVALID_AUTHORIZATION_CODE);
         }
-        return tokenService.issue(authorizationCode.getUser());
+        return tokenService.issue(authorizationCode.getUser(), rememberMe);
     }
 }

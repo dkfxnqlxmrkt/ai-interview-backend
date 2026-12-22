@@ -55,7 +55,7 @@ class UserApiIntegrationTest {
         String loginId = uniqueLoginId();
         TestUsers.markEmailVerified(jdbcTemplate, loginId + "@example.com");
         authService.signup(loginId, "password123", "테스터", loginId + "@example.com");
-        String token = bearer(authService.login(loginId, "password123").accessToken());
+        String token = bearer(authService.login(loginId, "password123", false).accessToken());
 
         mockMvc.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isOk())
@@ -67,7 +67,7 @@ class UserApiIntegrationTest {
     void 구글_연동_사용자는_제공자와_연동일이_보이고_소셜_계정_식별자는_보이지_않는다() throws Exception {
         User user =
                 oauth2LoginService.loginOrRegister(googleUser(uniqueEmail())).user();
-        String token = bearer(tokenService.issue(user).accessToken());
+        String token = bearer(tokenService.issue(user, false).accessToken());
 
         mockMvc.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isOk())
@@ -86,7 +86,7 @@ class UserApiIntegrationTest {
         TestUsers.markEmailVerified(jdbcTemplate, email);
         authService.signup(loginId, "password123", "기존회원", email);
         oauth2LoginService.loginOrRegister(googleUser(email));
-        String token = bearer(authService.login(loginId, "password123").accessToken());
+        String token = bearer(authService.login(loginId, "password123", false).accessToken());
 
         mockMvc.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isOk())
@@ -98,7 +98,7 @@ class UserApiIntegrationTest {
     void 내_정보_수정_응답에도_소셜_연동_목록이_포함된다() throws Exception {
         User user =
                 oauth2LoginService.loginOrRegister(googleUser(uniqueEmail())).user();
-        String token = bearer(tokenService.issue(user).accessToken());
+        String token = bearer(tokenService.issue(user, false).accessToken());
 
         mockMvc.perform(patch("/api/v1/users/me")
                         .header(HttpHeaders.AUTHORIZATION, token)
@@ -191,7 +191,7 @@ class UserApiIntegrationTest {
         String loginId = uniqueLoginId();
         TestUsers.markEmailVerified(jdbcTemplate, loginId + "@example.com");
         authService.signup(loginId, "password123", "테스터", loginId + "@example.com");
-        return bearer(authService.login(loginId, "password123").accessToken());
+        return bearer(authService.login(loginId, "password123", false).accessToken());
     }
 
     private static String uniquePhone() {

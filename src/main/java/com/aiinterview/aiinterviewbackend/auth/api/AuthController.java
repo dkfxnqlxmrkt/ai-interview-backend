@@ -81,7 +81,7 @@ public class AuthController {
 
     @PostMapping("/login")
     public TokenResponse login(@Valid @RequestBody AuthRequests.Login request) {
-        return authService.login(request.loginId(), request.password());
+        return authService.login(request.loginId(), request.password(), Boolean.TRUE.equals(request.rememberMe()));
     }
 
     @PostMapping("/refresh")
@@ -98,13 +98,13 @@ public class AuthController {
     /** Google 로그인 성공 리다이렉트로 받은 일회용 코드를 토큰으로 교환한다. */
     @PostMapping("/oauth2/token")
     public TokenResponse exchangeOAuth2Code(@Valid @RequestBody AuthRequests.OAuth2Token request) {
-        return authorizationCodeService.exchange(request.code());
+        return authorizationCodeService.exchange(request.code(), Boolean.TRUE.equals(request.rememberMe()));
     }
 
     /** Google 로그인 리다이렉트로 받은 연결 대기 토큰과 기존 계정 비밀번호로 Google 계정을 연결하고 토큰을 발급한다. */
     @PostMapping("/oauth2/link")
     public TokenResponse linkOAuth2(@Valid @RequestBody AuthRequests.OAuth2Link request) {
-        return linkService.confirm(request.linkToken(), request.password());
+        return linkService.confirm(request.linkToken(), request.password(), Boolean.TRUE.equals(request.rememberMe()));
     }
 
     public record SignupResponse(Long userId) {}

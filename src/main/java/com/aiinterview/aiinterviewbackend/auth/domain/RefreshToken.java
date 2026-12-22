@@ -34,8 +34,17 @@ public class RefreshToken {
     @Column(name = "token_hash", nullable = false, unique = true, length = 64)
     private String tokenHash;
 
+    /** 로그인할 때 고른 로그인 상태 유지 여부. 재발급하면 새 토큰이 이어받는다. */
+    @Column(name = "remember_me", nullable = false)
+    private boolean rememberMe;
+
+    /** 미사용 만료. 항상 {@link #maxExpiresAt} 이하다. */
     @Column(name = "expires_at", nullable = false)
     private LocalDateTime expiresAt;
+
+    /** 로그인 시각 + 최대 유지 시간. 재발급해도 늘어나지 않고 새 토큰에 그대로 복사한다. */
+    @Column(name = "max_expires_at", nullable = false)
+    private LocalDateTime maxExpiresAt;
 
     @Column(name = "revoked_at")
     private LocalDateTime revokedAt;
@@ -43,10 +52,13 @@ public class RefreshToken {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    public RefreshToken(User user, String tokenHash, LocalDateTime expiresAt) {
+    public RefreshToken(
+            User user, String tokenHash, boolean rememberMe, LocalDateTime expiresAt, LocalDateTime maxExpiresAt) {
         this.user = user;
         this.tokenHash = tokenHash;
+        this.rememberMe = rememberMe;
         this.expiresAt = expiresAt;
+        this.maxExpiresAt = maxExpiresAt;
         this.createdAt = LocalDateTime.now();
     }
 
@@ -55,7 +67,7 @@ public class RefreshToken {
     }
 
     public boolean isExpired(LocalDateTime now) {
-        return !expiresAt.isAfter(now);
+        return !expiresAt.isAfter(now) || !maxExpiresAt.isAfter(now);
     }
 
     public void revoke(LocalDateTime now) {

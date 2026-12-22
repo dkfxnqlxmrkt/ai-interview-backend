@@ -122,7 +122,7 @@ class AccountRecoveryIntegrationTest {
 
         String authorization = "Bearer "
                 + tokenService
-                        .issue(userRepository.findById(userId).orElseThrow())
+                        .issue(userRepository.findById(userId).orElseThrow(), false)
                         .accessToken();
         mockMvc.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, authorization))
                 .andExpect(status().isOk())

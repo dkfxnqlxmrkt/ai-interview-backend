@@ -54,7 +54,7 @@ public class AuthService {
      * <p>실패 횟수·잠금은 예외를 던지더라도 커밋되어야 하므로 {@link BusinessException}에서는 롤백하지 않는다.
      */
     @Transactional(noRollbackFor = BusinessException.class)
-    public TokenResponse login(String loginId, String rawPassword) {
+    public TokenResponse login(String loginId, String rawPassword, boolean rememberMe) {
         UserCredential credential =
                 credentialRepository.findByLoginIdForUpdate(loginId).orElse(null);
         if (credential == null) {
@@ -63,7 +63,7 @@ public class AuthService {
         }
 
         verifyPassword(credential, rawPassword);
-        return tokenService.issue(credential.getUser());
+        return tokenService.issue(credential.getUser(), rememberMe);
     }
 
     /**

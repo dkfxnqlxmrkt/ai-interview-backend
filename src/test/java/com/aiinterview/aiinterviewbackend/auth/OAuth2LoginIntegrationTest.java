@@ -230,6 +230,24 @@ class OAuth2LoginIntegrationTest {
     }
 
     @Test
+    void 코드_교환에_rememberMe를_전달하면_로그인_상태_유지_토큰을_발급한다() throws Exception {
+        String rememberCode = redirectParam(oidcAuthentication(uniqueEmail()), "code");
+        assertThat(rememberMe(exchangeRefreshToken(rememberCode, true))).isTrue();
+
+        String sessionCode = redirectParam(oidcAuthentication(uniqueEmail()), "code");
+        assertThat(rememberMe(exchangeRefreshToken(sessionCode, false))).isFalse();
+    }
+
+    @Test
+    void 연결_확인에_rememberMe를_전달하면_로그인_상태_유지_토큰을_발급한다() throws Exception {
+        String email = uniqueEmail("naver.com");
+        signup(uniqueLoginId(), email);
+        String linkToken = redirectParam(oidcAuthentication(email), "linkToken");
+
+        assertThat(rememberMe(linkRefreshToken(linkToken, true))).isTrue();
+    }
+
+    @Test
     void 연결이_거부되면_에러_코드로_리다이렉트한다() throws Exception {
         String email = uniqueEmail();
         signup(uniqueLoginId(), email);
@@ -259,10 +277,49 @@ class OAuth2LoginIntegrationTest {
                 .content(jsonMapper.writeValueAsString(Map.of("linkToken", linkToken, "password", password))));
     }
 
+    private String linkRefreshToken(String linkToken, boolean rememberMe) throws Exception {
+        String body = mockMvc.perform(post("/api/v1/auth/oauth2/link")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(
+                                Map.of("linkToken", linkToken, "password", PASSWORD, "rememberMe", rememberMe))))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return jsonMapper.readTree(body).get("refreshToken").asString();
+    }
+
     private org.springframework.test.web.servlet.ResultActions exchange(String code) throws Exception {
         return mockMvc.perform(post("/api/v1/auth/oauth2/token")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(jsonMapper.writeValueAsString(Map.of("code", code))));
+    }
+
+    private String exchangeRefreshToken(String code, boolean rememberMe) throws Exception {
+        String body = mockMvc.perform(post("/api/v1/auth/oauth2/token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(Map.of("code", code, "rememberMe", rememberMe))))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return jsonMapper.readTree(body).get("refreshToken").asString();
+    }
+
+    private boolean rememberMe(String refreshToken) {
+        return jdbcTemplate.queryForObject(
+                "SELECT remember_me FROM refresh_tokens WHERE token_hash = encode(sha256(convert_to(?, 'UTF8')), 'hex')",
+                Boolean.class,
+                refreshToken);
+    }
+
+    private String redirectParam(OAuth2AuthenticationToken authentication, String name) throws Exception {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        successHandler.onAuthenticationSuccess(new MockHttpServletRequest(), response, authentication);
+        return UriComponentsBuilder.fromUriString(response.getRedirectedUrl())
+                .build()
+                .getQueryParams()
+                .getFirst(name);
     }
 
     private OAuth2AuthenticationToken oidcAuthentication(String email) {
