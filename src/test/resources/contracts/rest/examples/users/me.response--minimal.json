@@ -7,5 +7,6 @@
   "gender": null,
   "role": "ROLE_USER",
   "createdAt": "2026-12-02T10:30:15.123456",
+  "hasPassword": true,
   "oauthConnections": []
 }

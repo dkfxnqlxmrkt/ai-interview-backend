@@ -33,6 +33,7 @@ contracts/
 | `ai-worker/error.response` | AI Worker 4xx·5xx 본문 | worker → backend (backend는 본문을 읽지 않음) |
 | `rest/auth/token.response` | login·refresh·oauth2/token·oauth2/link 200 | backend → frontend |
 | `rest/auth/signup.response` | signup 201 | backend → frontend |
+| `rest/auth/login-id-recovery.response` | `POST /api/v1/auth/login-id-recovery/confirm` 200 | backend → frontend |
 | `rest/users/me.response` | `GET`·`PATCH /api/v1/users/me` 200 | backend → frontend |
 | `rest/interviews/create-session.response` | `POST /api/v1/interviews/sessions` 201 | backend → frontend |
 | `rest/interviews/next-question.response` | `POST .../questions/next` 200 | backend → frontend |
@@ -43,7 +44,7 @@ contracts/
 | `rest/notifications/sse-*.data` | SSE `CONNECTED`·`REPORT_READY`·`REPORT_FAILED` data | backend → frontend |
 | `rest/common/error.response` | 모든 `/api/**` 오류 응답 | backend → frontend |
 
-본문이 없는 응답(답변 제출 202, 로그아웃 204, 가입 인증 코드 발송·확인 204)은 스키마가 없다. 헤더는 스키마로 검증하지 않는다. `429 EMAIL_VERIFICATION_TOO_FREQUENT`는 재발송까지 남은 초를 `Retry-After` 헤더(정수 초, CORS 노출)로 준다(3-2 문서 1-6).
+본문이 없는 응답(답변 제출 202, 로그아웃 204, 가입 인증 코드 발송·확인 204, 아이디 찾기 코드 요청 204, 비밀번호 재설정 요청·확인·완료 204, 비밀번호 변경 204)은 스키마가 없다. 헤더는 스키마로 검증하지 않는다. `429 EMAIL_VERIFICATION_TOO_FREQUENT`는 재발송까지 남은 초를 `Retry-After` 헤더(정수 초, CORS 노출)로 준다(3-2 문서 1-6).
 
 ## 스키마 규칙
 

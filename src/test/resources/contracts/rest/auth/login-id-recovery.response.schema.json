@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.ai-interview/rest/auth/login-id-recovery.response.schema.json",
+  "title": "아이디 찾기 코드 확인 응답 200",
+  "description": "POST /api/v1/auth/login-id-recovery/confirm",
+  "x-source": [
+    "Confluence 3-2 문서 1-8",
+    "backend AccountRecoveryService.LoginIdResult"
+  ],
+  "type": "object",
+  "required": [
+    "loginId",
+    "oauthProviders"
+  ],
+  "properties": {
+    "loginId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 50,
+      "description": "일반 로그인 아이디. Google로만 가입한 계정이면 null(\"Google로 로그인하세요\" 안내)"
+    },
+    "oauthProviders": {
+      "type": "array",
+      "description": "연결된 소셜 로그인 제공자(oauth2_providers.name), 연동일 오름차순. 없으면 [] (null 아님)",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,5 +1,6 @@
 package com.aiinterview.aiinterviewbackend.auth.application;
 
+import com.aiinterview.aiinterviewbackend.auth.domain.RefreshTokenRepository;
 import com.aiinterview.aiinterviewbackend.auth.domain.UserCredential;
 import com.aiinterview.aiinterviewbackend.auth.domain.UserCredentialRepository;
 import com.aiinterview.aiinterviewbackend.global.error.BusinessException;
@@ -11,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 일반(아이디/비밀번호) 회원가입·로그인. */
@@ -25,6 +27,7 @@ public class AuthService {
     private final TokenService tokenService;
     private final LoginLockProperties loginLockProperties;
     private final EmailVerificationService emailVerificationService;
+    private final RefreshTokenRepository refreshTokenRepository;
 
     /** 존재하지 않는 아이디로 로그인할 때도 비밀번호 비교 시간을 맞추기 위한 더미 해시 */
     private String dummyPasswordHash;
@@ -89,6 +92,38 @@ public class AuthService {
         }
 
         credential.recordLoginSuccess();
+    }
+
+    /**
+     * 로그인한 사용자의 비밀번호 변경 (설계 문서 3-2의 1-8). 현재 비밀번호 확인은 로그인과 같은 실패 횟수·잠금을 쓴다.
+     *
+     * <p>실패 횟수·잠금은 예외를 던지더라도 커밋되어야 하므로 {@link BusinessException}에서는 롤백하지 않는다.
+     */
+    @Transactional(noRollbackFor = BusinessException.class)
+    public void changePassword(Long userId, String currentPassword, String newPassword) {
+        UserCredential credential = credentialRepository
+                .findByUserIdForUpdate(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.PASSWORD_NOT_SET));
+        try {
+            verifyPassword(credential, currentPassword);
+        } catch (BusinessException e) {
+            // 401이면 프론트엔드가 토큰 만료로 보고 재발급을 시도하므로 400으로 바꾼다.
+            if (e.getErrorCode() == ErrorCode.INVALID_CREDENTIALS) {
+                throw new BusinessException(ErrorCode.INVALID_CURRENT_PASSWORD);
+            }
+            throw e;
+        }
+        setPassword(credential, newPassword);
+    }
+
+    /** 비밀번호를 바꾸고 이 사용자의 Refresh Token을 모두 폐기한다(현재 기기 포함). 발급된 Access Token은 만료까지 유효하다. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void setPassword(UserCredential credential, String rawPassword) {
+        LocalDateTime now = LocalDateTime.now();
+        credential.changePassword(passwordEncoder.encode(rawPassword), now);
+        Long userId = credential.getUser().getId();
+        int revoked = refreshTokenRepository.revokeAllByUserId(userId, now);
+        log.info("Password changed and refresh tokens revoked. userId={}, revokedTokens={}", userId, revoked);
     }
 
     private String dummyPasswordHash() {

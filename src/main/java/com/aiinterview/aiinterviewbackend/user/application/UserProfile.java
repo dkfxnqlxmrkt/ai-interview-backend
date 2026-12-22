@@ -8,9 +8,10 @@ import java.util.List;
 /**
  * 사용자 정보와 소셜 연동 목록.
  *
+ * @param hasPassword 일반 로그인 비밀번호(user_credentials)가 있으면 true
  * @param oauthConnections 연동일 오름차순. 연동이 없으면 빈 목록
  */
-public record UserProfile(User user, List<OAuthConnection> oauthConnections) {
+public record UserProfile(User user, boolean hasPassword, List<OAuthConnection> oauthConnections) {
 
     /**
      * 소셜 연동 정보. 소셜 계정 식별자(oauth2_user_id)는 담지 않는다.

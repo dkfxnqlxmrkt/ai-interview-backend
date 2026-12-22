@@ -26,9 +26,9 @@ public final class TestUsers {
      */
     public static void markEmailVerified(JdbcTemplate jdbcTemplate, String email) {
         jdbcTemplate.update("""
-                INSERT INTO email_verifications (email, code_hash, expires_at, sent_at, verified_at)
-                VALUES (?, 'test', NOW() + INTERVAL '10 minutes', NOW(), NOW())
-                ON CONFLICT (email) DO UPDATE SET verified_at = NOW()
+                INSERT INTO email_verifications (email, purpose, code_hash, expires_at, sent_at, verified_at)
+                VALUES (?, 'SIGNUP', 'test', NOW() + INTERVAL '10 minutes', NOW(), NOW())
+                ON CONFLICT (email, purpose) DO UPDATE SET verified_at = NOW()
                 """, email);
     }
 

@@ -1,0 +1,17 @@
+{
+  "userId": 44,
+  "name": "이영희",
+  "email": "lee@gmail.com",
+  "phoneNumber": null,
+  "birthDate": null,
+  "gender": null,
+  "role": "ROLE_USER",
+  "createdAt": "2026-12-01T09:00:00",
+  "hasPassword": false,
+  "oauthConnections": [
+    {
+      "provider": "GOOGLE",
+      "connectedAt": "2026-12-01T09:00:00"
+    }
+  ]
+}

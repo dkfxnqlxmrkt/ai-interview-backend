@@ -1,5 +1,6 @@
 package com.aiinterview.aiinterviewbackend.user.application;
 
+import com.aiinterview.aiinterviewbackend.auth.domain.UserCredentialRepository;
 import com.aiinterview.aiinterviewbackend.auth.domain.UserOAuthConnectionRepository;
 import com.aiinterview.aiinterviewbackend.global.error.BusinessException;
 import com.aiinterview.aiinterviewbackend.global.error.ErrorCode;
@@ -17,6 +18,7 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final UserOAuthConnectionRepository connectionRepository;
+    private final UserCredentialRepository credentialRepository;
 
     @Transactional(readOnly = true)
     public UserProfile getProfile(Long userId) {
@@ -48,6 +50,7 @@ public class UserService {
     private UserProfile toProfile(User user) {
         return new UserProfile(
                 user,
+                credentialRepository.existsByUserId(user.getId()),
                 connectionRepository.findAllWithProviderByUserId(user.getId()).stream()
                         .map(UserProfile.OAuthConnection::from)
                         .toList());

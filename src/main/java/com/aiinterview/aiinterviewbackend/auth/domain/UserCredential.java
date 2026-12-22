@@ -88,6 +88,12 @@ public class UserCredential {
         failedLoginCount = 0;
     }
 
+    /** 인코딩된 새 비밀번호로 바꾼다. */
+    public void changePassword(String encodedPassword, LocalDateTime now) {
+        this.password = encodedPassword;
+        this.updatedAt = now;
+    }
+
     public void unlock() {
         failedLoginCount = 0;
         lockedAt = null;
