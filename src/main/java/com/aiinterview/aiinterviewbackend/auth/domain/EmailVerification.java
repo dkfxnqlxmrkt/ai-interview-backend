@@ -1,0 +1,83 @@
+package com.aiinterview.aiinterviewbackend.auth.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+/** 가입 이메일 인증 코드. 이메일당 1행이며 코드는 해시로만 저장한다. 가입하면 삭제한다. (설계 문서 3-2의 1-6) */
+@Entity
+@Table(name = "email_verifications")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class EmailVerification {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "idx")
+    private Long id;
+
+    @Column(nullable = false, unique = true)
+    private String email;
+
+    @Column(name = "code_hash", nullable = false, length = 64)
+    private String codeHash;
+
+    @Column(name = "expires_at", nullable = false)
+    private LocalDateTime expiresAt;
+
+    @Column(name = "failed_attempts", nullable = false)
+    private int failedAttempts;
+
+    @Column(name = "sent_at", nullable = false)
+    private LocalDateTime sentAt;
+
+    @Column(name = "verified_at")
+    private LocalDateTime verifiedAt;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private LocalDateTime createdAt;
+
+    public EmailVerification(String email, String codeHash, LocalDateTime now, LocalDateTime expiresAt) {
+        this.email = email;
+        this.createdAt = now;
+        reissue(codeHash, now, expiresAt);
+    }
+
+    /** 새 코드로 바꾸고 실패 횟수·인증 완료 상태를 버린다. */
+    public void reissue(String codeHash, LocalDateTime now, LocalDateTime expiresAt) {
+        this.codeHash = codeHash;
+        this.sentAt = now;
+        this.expiresAt = expiresAt;
+        this.failedAttempts = 0;
+        this.verifiedAt = null;
+    }
+
+    public boolean canResend(LocalDateTime now, Duration resendInterval) {
+        return !now.isBefore(sentAt.plus(resendInterval));
+    }
+
+    public boolean isExpired(LocalDateTime now) {
+        return !expiresAt.isAfter(now);
+    }
+
+    /** @return 이번 실패까지 센 실패 횟수 */
+    public int recordFailure() {
+        return ++failedAttempts;
+    }
+
+    public void verify(LocalDateTime now) {
+        this.verifiedAt = now;
+    }
+
+    public boolean isVerifiedWithin(LocalDateTime now, Duration verifiedTtl) {
+        return verifiedAt != null && now.isBefore(verifiedAt.plus(verifiedTtl));
+    }
+}

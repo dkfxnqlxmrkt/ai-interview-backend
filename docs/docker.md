@@ -56,7 +56,7 @@ docker pull ghcr.io/dkfxnqlxmrkt/ai-interview-backend:develop
 | `AI_WORKER_BASE_URL` | ✓ | | AI Worker 주소. 기동·헬스 체크에는 Worker가 떠 있지 않아도 된다(질문 생성 요청 때만 호출) |
 | `JAVA_TOOL_OPTIONS` | | `-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError` | JVM 옵션. 바꾸면 기본값을 통째로 덮어쓴다. 확정 값은 AIS-27 |
 | `SERVER_PORT` | | `8080` | |
-| 이메일(선택) | | | `APP_NOTIFICATION_EMAIL_ENABLED=true`, `MAIL_HOST` `MAIL_PORT` `MAIL_USERNAME` `MAIL_PASSWORD` `MAIL_FROM` |
+| 메일(SMTP) | | `MAIL_HOST`=`localhost`, `MAIL_PORT`=`1025`, `MAIL_FROM`=`no-reply@ai-interview.localhost` | `MAIL_USERNAME` `MAIL_PASSWORD`(있을 때만 SMTP 인증). 가입 인증 코드 메일은 항상 보낸다. 리포트 완료 이메일은 `APP_NOTIFICATION_EMAIL_ENABLED=true`일 때만 |
 
 - DB 주소는 `application.yml`의 `jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}`로 만든다. JDBC URL을 통째로 바꿔야 하면 `SPRING_DATASOURCE_URL`이 우선한다.
 

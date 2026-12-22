@@ -1,0 +1,8 @@
+{
+  "timestamp": "2026-12-22T10:15:30.123+09:00",
+  "status": 429,
+  "code": "VERIFICATION_ATTEMPTS_EXCEEDED",
+  "message": "인증 코드 입력 횟수를 넘었습니다. 인증 코드를 다시 받아 주세요.",
+  "path": "/api/v1/auth/email-verifications/confirm",
+  "traceId": "3f9a1c0e7b2d4a61"
+}

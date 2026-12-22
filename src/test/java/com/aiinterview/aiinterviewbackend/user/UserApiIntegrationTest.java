@@ -13,6 +13,7 @@ import com.aiinterview.aiinterviewbackend.auth.application.OAuth2LoginService;
 import com.aiinterview.aiinterviewbackend.auth.application.OAuth2UserInfo;
 import com.aiinterview.aiinterviewbackend.auth.application.TokenService;
 import com.aiinterview.aiinterviewbackend.support.IntegrationTest;
+import com.aiinterview.aiinterviewbackend.support.TestUsers;
 import com.aiinterview.aiinterviewbackend.user.domain.User;
 import java.util.Map;
 import java.util.UUID;
@@ -52,6 +53,7 @@ class UserApiIntegrationTest {
     @Test
     void 일반_가입_사용자는_소셜_연동_목록이_빈_배열이다() throws Exception {
         String loginId = uniqueLoginId();
+        TestUsers.markEmailVerified(jdbcTemplate, loginId + "@example.com");
         authService.signup(loginId, "password123", "테스터", loginId + "@example.com");
         String token = bearer(authService.login(loginId, "password123").accessToken());
 
@@ -63,7 +65,8 @@ class UserApiIntegrationTest {
 
     @Test
     void 구글_연동_사용자는_제공자와_연동일이_보이고_소셜_계정_식별자는_보이지_않는다() throws Exception {
-        User user = oauth2LoginService.loginOrRegister(googleUser(uniqueEmail()));
+        User user =
+                oauth2LoginService.loginOrRegister(googleUser(uniqueEmail())).user();
         String token = bearer(tokenService.issue(user).accessToken());
 
         mockMvc.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, token))
@@ -80,6 +83,7 @@ class UserApiIntegrationTest {
     void 일반_가입_후_구글을_연결하면_연동_정보가_보인다() throws Exception {
         String loginId = uniqueLoginId();
         String email = uniqueEmail();
+        TestUsers.markEmailVerified(jdbcTemplate, email);
         authService.signup(loginId, "password123", "기존회원", email);
         oauth2LoginService.loginOrRegister(googleUser(email));
         String token = bearer(authService.login(loginId, "password123").accessToken());
@@ -92,7 +96,8 @@ class UserApiIntegrationTest {
 
     @Test
     void 내_정보_수정_응답에도_소셜_연동_목록이_포함된다() throws Exception {
-        User user = oauth2LoginService.loginOrRegister(googleUser(uniqueEmail()));
+        User user =
+                oauth2LoginService.loginOrRegister(googleUser(uniqueEmail())).user();
         String token = bearer(tokenService.issue(user).accessToken());
 
         mockMvc.perform(patch("/api/v1/users/me")
@@ -184,6 +189,7 @@ class UserApiIntegrationTest {
 
     private String signupToken() {
         String loginId = uniqueLoginId();
+        TestUsers.markEmailVerified(jdbcTemplate, loginId + "@example.com");
         authService.signup(loginId, "password123", "테스터", loginId + "@example.com");
         return bearer(authService.login(loginId, "password123").accessToken());
     }
@@ -193,7 +199,7 @@ class UserApiIntegrationTest {
     }
 
     private OAuth2UserInfo googleUser(String email) {
-        return new OAuth2UserInfo("GOOGLE", "google-" + UUID.randomUUID(), email, true, "구글사용자");
+        return new OAuth2UserInfo("GOOGLE", "google-" + UUID.randomUUID(), email, true, "구글사용자", null);
     }
 
     private static String bearer(String accessToken) {

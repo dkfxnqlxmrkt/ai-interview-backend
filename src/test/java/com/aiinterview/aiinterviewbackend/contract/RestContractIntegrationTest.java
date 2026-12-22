@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.aiinterview.aiinterviewbackend.auth.application.OAuth2AuthorizationCodeService;
 import com.aiinterview.aiinterviewbackend.support.Contracts;
 import com.aiinterview.aiinterviewbackend.support.IntegrationTest;
+import com.aiinterview.aiinterviewbackend.support.TestUsers;
 import com.aiinterview.aiinterviewbackend.support.WireMockConfiguration;
 import com.aiinterview.aiinterviewbackend.user.domain.UserRepository;
 import com.github.tomakehurst.wiremock.client.WireMock;
@@ -74,6 +75,7 @@ class RestContractIntegrationTest {
     void setUp() throws Exception {
         WireMockConfiguration.server().resetAll();
         loginId = "contract_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        TestUsers.markEmailVerified(jdbcTemplate, loginId + "@example.com");
         JsonNode signup = perform(
                 post("/api/v1/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)

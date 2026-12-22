@@ -25,4 +25,16 @@ public final class AuthRequests {
     public record Refresh(@NotBlank String refreshToken) {}
 
     public record OAuth2Token(@NotBlank String code) {}
+
+    public record SendEmailVerification(
+            @NotBlank @Email @Size(max = 255) String email) {}
+
+    public record ConfirmEmailVerification(
+            @NotBlank @Email @Size(max = 255) String email,
+
+            @NotBlank @Pattern(regexp = "^[0-9]{6}$", message = "숫자 6자리여야 합니다.")
+            String code) {}
+
+    public record OAuth2Link(
+            @NotBlank String linkToken, @NotBlank String password) {}
 }

@@ -1,10 +1,10 @@
 package com.aiinterview.aiinterviewbackend.auth.oauth2;
 
 import com.aiinterview.aiinterviewbackend.auth.application.OAuth2AuthorizationCodeService;
+import com.aiinterview.aiinterviewbackend.auth.application.OAuth2LoginResult;
 import com.aiinterview.aiinterviewbackend.auth.application.OAuth2LoginService;
 import com.aiinterview.aiinterviewbackend.auth.application.OAuth2UserInfo;
 import com.aiinterview.aiinterviewbackend.global.error.BusinessException;
-import com.aiinterview.aiinterviewbackend.user.domain.User;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -23,7 +23,8 @@ import org.springframework.web.util.UriComponentsBuilder;
 /**
  * 소셜 로그인 성공 시 사용자를 연결하고, 프론트엔드로 일회용 코드를 붙여 리다이렉트한다.
  *
- * <p>성공: {@code {redirectUri}?code=...}, 실패: {@code {redirectUri}?error={ErrorCode}}
+ * <p>성공: {@code {redirectUri}?code=...}, 기존 계정 비밀번호 확인 필요: {@code {redirectUri}?linkToken=...}, 실패: {@code
+ * {redirectUri}?error={ErrorCode}}
  */
 @Slf4j
 @Component
@@ -43,8 +44,11 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
 
         String target;
         try {
-            User user = loginService.loginOrRegister(toUserInfo((OAuth2AuthenticationToken) authentication));
-            target = redirectUri("code", codeService.create(user));
+            OAuth2LoginResult result =
+                    loginService.loginOrRegister(toUserInfo((OAuth2AuthenticationToken) authentication));
+            target = result.linkToken() != null
+                    ? redirectUri("linkToken", result.linkToken())
+                    : redirectUri("code", codeService.create(result.user()));
         } catch (BusinessException e) {
             log.info("OAuth2 login rejected: {}", e.getErrorCode());
             target = redirectUri("error", e.getErrorCode().name());
@@ -61,14 +65,16 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
                     oidcUser.getSubject(),
                     oidcUser.getEmail(),
                     Boolean.TRUE.equals(oidcUser.getEmailVerified()),
-                    oidcUser.getFullName());
+                    oidcUser.getFullName(),
+                    oidcUser.getClaimAsString("hd"));
         }
         return new OAuth2UserInfo(
                 provider,
                 principal.getName(),
                 principal.getAttribute("email"),
                 Boolean.TRUE.equals(principal.getAttribute("email_verified")),
-                principal.getAttribute("name"));
+                principal.getAttribute("name"),
+                principal.getAttribute("hd"));
     }
 
     private String redirectUri(String param, String value) {
