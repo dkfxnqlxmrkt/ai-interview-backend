@@ -199,6 +199,36 @@ class RefreshTokenLifetimeIntegrationTest {
     }
 
     @Test
+    void 유예_재발급은_직전_토큰_하나당_한_번이고_두_번째부터는_전체_폐기한다() throws Exception {
+        String first = login(signup(), false);
+        String second = refreshOk(first);
+        String again = refreshOk(first);
+
+        refresh(first)
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
+        refresh(second).andExpect(status().isUnauthorized());
+        refresh(again).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 로그아웃하면_유예로_갈라진_형제_토큰도_폐기하고_다른_기기는_남긴다() throws Exception {
+        Long userId = signup();
+        String first = login(userId, false);
+        String second = refreshOk(first);
+        String again = refreshOk(first);
+        String otherDevice = login(userId, false);
+
+        mockMvc.perform(post("/api/v1/auth/logout").cookie(RefreshCookies.of(again)))
+                .andExpect(status().isNoContent());
+
+        assertThat(revoked(second)).isTrue();
+        refreshOk(otherDevice);
+        // 로그아웃으로 폐기된 토큰을 다시 쓰면 재사용 탐지다.
+        refresh(second).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void 유예가_지난_직전_토큰은_전체_폐기한다() throws Exception {
         String first = login(signup(), false);
         String second = refreshOk(first);
@@ -271,6 +301,13 @@ class RefreshTokenLifetimeIntegrationTest {
                         rs.getTimestamp(2).toLocalDateTime(),
                         rs.getTimestamp(3).toLocalDateTime(),
                         rs.getTimestamp(4).toLocalDateTime()),
+                refreshToken);
+    }
+
+    private boolean revoked(String refreshToken) {
+        return jdbcTemplate.queryForObject(
+                "SELECT revoked_at IS NOT NULL FROM refresh_tokens WHERE token_hash = " + HASH,
+                Boolean.class,
                 refreshToken);
     }
 
