@@ -20,6 +20,7 @@ public enum ErrorCode {
     EMAIL_VERIFICATION_TOO_FREQUENT(HttpStatus.TOO_MANY_REQUESTS, "인증 코드를 다시 받으려면 잠시 기다려 주세요."),
     EMAIL_NOT_VERIFIED(HttpStatus.BAD_REQUEST, "이메일 인증을 먼저 완료해 주세요."),
     INVALID_CURRENT_PASSWORD(HttpStatus.BAD_REQUEST, "현재 비밀번호가 올바르지 않습니다."),
+    EMAIL_MISMATCH(HttpStatus.BAD_REQUEST, "가입한 이메일과 일치하지 않습니다."),
     PASSWORD_NOT_SET(HttpStatus.CONFLICT, "비밀번호가 없는 계정입니다. Google로 로그인해 주세요."),
     FORBIDDEN(HttpStatus.FORBIDDEN, "접근 권한이 없습니다."),
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "사용자를 찾을 수 없습니다."),

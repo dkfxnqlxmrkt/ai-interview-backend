@@ -22,6 +22,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -57,6 +58,17 @@ public class UserController {
             @Valid @RequestBody AuthRequests.ChangePassword request,
             HttpServletResponse response) {
         authService.changePassword(userId(jwt), request.currentPassword(), request.newPassword());
+        cookies.clear(response);
+    }
+
+    /** 회원 탈퇴. 계정과 면접 기록을 바로 모두 지운다. (Confluence 3-2 문서 1-9) */
+    @PostMapping("/withdrawal")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void withdraw(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestBody AuthRequests.Withdraw request,
+            HttpServletResponse response) {
+        authService.withdraw(userId(jwt), request.currentPassword(), request.email());
         cookies.clear(response);
     }
 

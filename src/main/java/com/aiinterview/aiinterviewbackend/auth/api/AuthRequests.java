@@ -65,6 +65,9 @@ public final class AuthRequests {
             @NotBlank @Size(min = 8, max = 64, message = "8~64자여야 합니다.")
             String newPassword) {}
 
+    /** 탈퇴 본인 확인. 비밀번호가 있는 계정은 {@code currentPassword}, 없는 계정(Google 전용)은 {@code email}이 필요하다. */
+    public record Withdraw(String currentPassword, String email) {}
+
     public record OAuth2Link(
             @NotBlank String linkToken, @NotBlank String password, Boolean rememberMe) {}
 }

@@ -145,6 +145,11 @@ public class EmailVerificationService {
         repository.delete(verification);
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void deleteAll(String email) {
+        repository.deleteAllByEmail(email);
+    }
+
     private void checkCode(EmailVerification verification, String email, String code) {
         if (verification.getFailedAttempts() >= properties.maxFailedAttempts()) {
             throw new BusinessException(ErrorCode.VERIFICATION_ATTEMPTS_EXCEEDED);

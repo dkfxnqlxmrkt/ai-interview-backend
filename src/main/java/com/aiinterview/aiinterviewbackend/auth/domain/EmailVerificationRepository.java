@@ -22,6 +22,11 @@ public interface EmailVerificationRepository extends JpaRepository<EmailVerifica
             """, nativeQuery = true)
     void insertIfAbsent(@Param("email") String email, @Param("purpose") String purpose);
 
+    /** 탈퇴한 이메일의 인증 기록을 용도와 관계없이 지운다. 사용자 FK가 없어 CASCADE로 지워지지 않는다. */
+    @Modifying
+    @Query("delete from EmailVerification v where v.email = :email")
+    void deleteAllByEmail(@Param("email") String email);
+
     /** 같은 이메일로 동시에 코드를 입력해도 실패 횟수가 빠짐없이 쌓이도록 행 잠금을 건다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select v from EmailVerification v where v.email = :email and v.purpose = :purpose")

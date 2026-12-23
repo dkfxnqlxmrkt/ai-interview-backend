@@ -57,6 +57,14 @@ public class SseEmitterRegistry {
         }
     }
 
+    /** 사용자의 모든 연결을 닫는다. */
+    public void disconnect(Long userId) {
+        Set<SseEmitter> userEmitters = emitters.remove(userId);
+        if (userEmitters != null) {
+            userEmitters.forEach(SseEmitter::complete);
+        }
+    }
+
     /** 모든 연결에 하트비트(주석 라인)를 보내 프록시가 유휴 연결을 끊지 않게 한다. 끊긴 연결은 이때 정리된다. */
     public void sendHeartbeat() {
         emitters.forEach((userId, userEmitters) -> {
