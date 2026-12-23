@@ -1,6 +1,7 @@
 package com.aiinterview.aiinterviewbackend.notification.application;
 
 import com.aiinterview.aiinterviewbackend.interview.domain.AnalysisTimedOutEvent;
+import com.aiinterview.aiinterviewbackend.user.domain.UserWithdrawnEvent;
 import java.math.BigDecimal;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -55,6 +56,12 @@ public class NotificationDispatcher {
     public void onAnalysisTimedOut(AnalysisTimedOutEvent event) {
         registry.send(
                 event.userId(), REPORT_FAILED, UUID.randomUUID().toString(), new ReportFailedData(event.sessionId()));
+    }
+
+    /** 탈퇴한 사용자의 열린 연결을 닫는다. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onUserWithdrawn(UserWithdrawnEvent event) {
+        registry.disconnect(event.userId());
     }
 
     /** SSE {@code REPORT_READY} 데이터 */

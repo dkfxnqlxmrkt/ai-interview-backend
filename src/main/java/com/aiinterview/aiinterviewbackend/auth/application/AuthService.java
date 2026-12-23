@@ -7,13 +7,16 @@ import com.aiinterview.aiinterviewbackend.global.error.BusinessException;
 import com.aiinterview.aiinterviewbackend.global.error.ErrorCode;
 import com.aiinterview.aiinterviewbackend.user.domain.User;
 import com.aiinterview.aiinterviewbackend.user.domain.UserRepository;
+import com.aiinterview.aiinterviewbackend.user.domain.UserWithdrawnEvent;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 /** 일반(아이디/비밀번호) 회원가입·로그인. */
 @Slf4j
@@ -28,6 +31,7 @@ public class AuthService {
     private final LoginLockProperties loginLockProperties;
     private final EmailVerificationService emailVerificationService;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     /** 존재하지 않는 아이디로 로그인할 때도 비밀번호 비교 시간을 맞추기 위한 더미 해시 */
     private String dummyPasswordHash;
@@ -104,6 +108,12 @@ public class AuthService {
         UserCredential credential = credentialRepository
                 .findByUserIdForUpdate(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PASSWORD_NOT_SET));
+        verifyCurrentPassword(credential, currentPassword);
+        setPassword(credential, newPassword);
+    }
+
+    /** 로그인한 사용자의 현재 비밀번호 확인. */
+    private void verifyCurrentPassword(UserCredential credential, String currentPassword) {
         try {
             verifyPassword(credential, currentPassword);
         } catch (BusinessException e) {
@@ -113,7 +123,34 @@ public class AuthService {
             }
             throw e;
         }
-        setPassword(credential, newPassword);
+    }
+
+    /**
+     * 회원 탈퇴 (설계 문서 3-2의 1-9). 본인 확인 뒤 사용자와 딸린 기록을 모두 지운다.
+     *
+     * <p>비밀번호 실패 횟수·잠금은 예외를 던지더라도 커밋되어야 하므로 {@link BusinessException}에서는 롤백하지 않는다.
+     */
+    @Transactional(noRollbackFor = BusinessException.class)
+    public void withdraw(Long userId, String currentPassword, String email) {
+        // 동시에 온 탈퇴를 기다린 뒤 사용자를 조회해야 이미 지워진 계정을 Google 전용 계정으로 보지 않는다.
+        UserCredential credential =
+                credentialRepository.findByUserIdForUpdate(userId).orElse(null);
+        User user = userRepository.findById(userId).orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+        if (!StringUtils.hasText(credential != null ? currentPassword : email)) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        if (credential != null) {
+            verifyCurrentPassword(credential, currentPassword);
+        } else if (!user.getEmail().equals(email)) {
+            throw new BusinessException(ErrorCode.EMAIL_MISMATCH);
+        }
+
+        emailVerificationService.deleteAll(user.getEmail());
+        // 토큰 재발급은 토큰 → 사용자 순서로 잠근다. 같은 순서로 잠가 다른 탭의 재발급과 교착되지 않게 한다.
+        refreshTokenRepository.revokeAllByUserId(userId, LocalDateTime.now());
+        userRepository.deleteWithAllData(userId);
+        eventPublisher.publishEvent(new UserWithdrawnEvent(userId));
+        log.info("User withdrawn. userId={}", userId);
     }
 
     /** 비밀번호를 바꾸고 이 사용자의 Refresh Token을 모두 폐기한다(현재 기기 포함). 발급된 Access Token은 만료까지 유효하다. */
