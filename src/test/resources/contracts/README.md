@@ -9,13 +9,15 @@ backend·worker·frontend가 주고받는 형식의 **기계 검증용 원본**�
 
 ```
 contracts/
-  events/<topic>.schema.json                 Kafka 본문(공통 봉투 + payload). answer.submitted, interview.completed, report.generated
+  events/<topic>.schema.json                 Kafka 본문(공통 봉투 + payload). answer.submitted, interview.completed, report.generated, user.withdrawn
   events/examples/<topic>[--<분기>].json
   ai-worker/<operation>.<request|response>.schema.json   POST /ai/v1/questions/first·next, 오류 응답(error.response)
   ai-worker/examples/<operation>.<request|response>[--<분기>].json
   rest/<영역>/<operation>.response.schema.json  frontend가 호출하는 REST 응답 (auth, users, interviews), 공통 오류(common/error)
   rest/<영역>/sse-<event>.data.schema.json      SSE 이벤트 data (notifications: CONNECTED, REPORT_READY, REPORT_FAILED)
   rest/examples/<영역>/<이름>[--<분기>].json
+  internal/<영역>/<operation>.response.schema.json   서비스끼리만 부르는 내부 REST 응답 (users). frontend 계약이 아니라 rest/와 나눈다
+  internal/examples/<영역>/<이름>[--<분기>].json
 ```
 
 - **예시 → 스키마 규칙:** `<영역>/examples/<경로>/<이름>[--<분기>].json`의 스키마는 `<영역>/<경로>/<이름>.schema.json`이다. 예: `events/examples/report.generated--failed.json` → `events/report.generated.schema.json`, `rest/examples/interviews/get-session.response--analyzing.json` → `rest/interviews/get-session.response.schema.json`.
@@ -27,7 +29,8 @@ contracts/
 | --- | --- | --- |
 | `events/answer.submitted.schema.json` | Kafka `answer.submitted` 값 | backend → worker |
 | `events/interview.completed.schema.json` | Kafka `interview.completed` 값 | backend → worker |
-| `events/report.generated.schema.json` | Kafka `report.generated` 값 | worker → backend |
+| `events/report.generated.schema.json` | Kafka `report.generated` 값 | worker·backend(분석 타임아웃 `FAILED`) → backend |
+| `events/user.withdrawn.schema.json` | Kafka `user.withdrawn` 값 | backend → 알림 서비스(분리 전에는 소비자 없음) |
 | `ai-worker/questions-first.request/response` | `POST /ai/v1/questions/first` | backend → worker / worker → backend |
 | `ai-worker/questions-next.request/response` | `POST /ai/v1/questions/next` | backend → worker / worker → backend |
 | `ai-worker/error.response` | AI Worker 4xx·5xx 본문 | worker → backend (backend는 본문을 읽지 않음) |
@@ -42,7 +45,8 @@ contracts/
 | `rest/interviews/get-session.response` | `GET .../{sessionId}` 200 | backend → frontend |
 | `rest/interviews/get-report.response` | `GET .../{sessionId}/report` 200 | backend → frontend |
 | `rest/notifications/sse-*.data` | SSE `CONNECTED`·`REPORT_READY`·`REPORT_FAILED` data | backend → frontend |
-| `rest/common/error.response` | 모든 `/api/**` 오류 응답 | backend → frontend |
+| `rest/common/error.response` | 모든 `/api/**` 오류 응답(`/internal/**`도 같은 형식) | backend → frontend |
+| `internal/users/contact.response` | `GET /internal/v1/users/{userId}/contact` 200 | backend → 알림 서비스 |
 
 본문이 없는 응답(답변 제출 202, 로그아웃 204, 가입 인증 코드 발송·확인 204, 아이디 찾기 코드 요청 204, 비밀번호 재설정 요청·확인·완료 204, 비밀번호 변경 204, 회원 탈퇴 204)은 스키마가 없다. 헤더는 스키마로 검증하지 않는다. `429 EMAIL_VERIFICATION_TOO_FREQUENT`는 재발송까지 남은 초를 `Retry-After` 헤더(정수 초, CORS 노출)로 준다(3-2 문서 1-6).
 

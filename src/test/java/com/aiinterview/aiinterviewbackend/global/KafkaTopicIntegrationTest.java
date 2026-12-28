@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.kafka.core.KafkaAdmin;
 
-/** 애플리케이션이 뜰 때 토픽 6개(원본 3 + {@code .dlq} 3)가 파티션 3, 복제 1로 만들어지는지 확인한다 (설계 문서 3-3의 1장). */
+/** 애플리케이션이 뜰 때 토픽 8개(원본 4 + {@code .dlq} 4)가 파티션 3, 복제 1로 만들어지는지 확인한다 (설계 문서 3-3의 1장). */
 @IntegrationTest
 class KafkaTopicIntegrationTest {
 
@@ -25,9 +25,11 @@ class KafkaTopicIntegrationTest {
                 "interview.completed",
                 "interview.completed.dlq",
                 "report.generated",
-                "report.generated.dlq");
+                "report.generated.dlq",
+                "user.withdrawn",
+                "user.withdrawn.dlq");
 
-        assertThat(topics).hasSize(6);
+        assertThat(topics).hasSize(8);
         assertThat(topics.values().stream()
                         .collect(Collectors.toMap(
                                 TopicDescription::name, d -> d.partitions().size())))

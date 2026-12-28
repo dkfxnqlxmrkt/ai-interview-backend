@@ -29,6 +29,7 @@ public final class Contracts {
     public static final String ANSWER_SUBMITTED = "events/answer.submitted.schema.json";
     public static final String INTERVIEW_COMPLETED = "events/interview.completed.schema.json";
     public static final String REPORT_GENERATED = "events/report.generated.schema.json";
+    public static final String USER_WITHDRAWN = "events/user.withdrawn.schema.json";
     public static final String AI_FIRST_REQUEST = "ai-worker/questions-first.request.schema.json";
     public static final String AI_FIRST_RESPONSE = "ai-worker/questions-first.response.schema.json";
     public static final String AI_NEXT_REQUEST = "ai-worker/questions-next.request.schema.json";
@@ -49,6 +50,9 @@ public final class Contracts {
     public static final String SSE_CONNECTED = "rest/notifications/sse-connected.data.schema.json";
     public static final String SSE_REPORT_READY = "rest/notifications/sse-report-ready.data.schema.json";
     public static final String SSE_REPORT_FAILED = "rest/notifications/sse-report-failed.data.schema.json";
+
+    // 내부 REST
+    public static final String INTERNAL_USER_CONTACT = "internal/users/contact.response.schema.json";
 
     private static final SchemaRegistry REGISTRY = SchemaRegistry.withDefaultDialect(
             SpecificationVersion.DRAFT_2020_12,

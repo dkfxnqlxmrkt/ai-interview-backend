@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.ai-interview/internal/users/contact.response.schema.json",
+  "title": "회원 연락처 응답 200",
+  "description": "GET /internal/v1/users/{userId}/contact. 클러스터 내부 전용. 회원이 없으면 404 USER_NOT_FOUND(공통 오류 형식)",
+  "x-source": [
+    "Confluence 3-2 문서 4-1",
+    "backend InternalUserController, UserContact"
+  ],
+  "type": "object",
+  "required": [
+    "email",
+    "name"
+  ],
+  "properties": {
+    "email": {
+      "type": "string",
+      "minLength": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    }
+  },
+  "additionalProperties": false
+}

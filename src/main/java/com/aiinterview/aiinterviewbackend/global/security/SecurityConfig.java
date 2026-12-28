@@ -67,6 +67,9 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers(PUBLIC_ENDPOINTS)
                         .permitAll()
+                        // 클러스터 내부용 (설계 문서 3-2의 4장). Ingress에 열지 않는다. 다른 /internal 경로는 인증이 필요하다.
+                        .requestMatchers(HttpMethod.GET, "/internal/v1/users/*/contact")
+                        .permitAll()
                         .requestMatchers("/api/v1/admin/**")
                         .hasRole("ADMIN")
                         .anyRequest()
