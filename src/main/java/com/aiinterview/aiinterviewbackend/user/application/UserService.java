@@ -25,6 +25,12 @@ public class UserService {
         return toProfile(getUser(userId));
     }
 
+    @Transactional(readOnly = true)
+    public UserContact getContact(Long userId) {
+        User user = getUser(userId);
+        return new UserContact(user.getEmail(), user.getName());
+    }
+
     /** 각 항목은 null이면 유지, Optional.empty()면 삭제, 값이 있으면 변경한다. (JSON Merge Patch) */
     @Transactional
     public UserProfile updateProfile(
