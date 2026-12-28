@@ -1,5 +1,5 @@
 {
-  "accessToken": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI0MiJ9.c2lnbmF0dXJl",
+  "accessToken": "eyJraWQiOiJleGFtcGxlLWtpZCIsImFsZyI6IlJTMjU2In0.eyJzdWIiOiI0MiJ9.c2lnbmF0dXJl",
   "tokenType": "Bearer",
   "expiresIn": 1800
 }

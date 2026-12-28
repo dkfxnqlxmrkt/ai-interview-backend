@@ -65,8 +65,10 @@ spring:
 app:
   auth:
     jwt:
-      # HS256 서명 키. 32바이트 이상 문자열 (예: openssl rand -base64 48)
-      secret: ${JWT_SECRET}
+      # RS256 서명 개인키. RSA 2048비트 이상, PKCS#8 DER의 Base64 한 줄. 만드는 명령은 docs/docker.md
+      private-key: ${JWT_PRIVATE_KEY}
+      # 키 교체 때 함께 받는 공개키(새 키·이전 키). X.509 SubjectPublicKeyInfo DER의 Base64, 쉼표로 구분 (설계 문서 3-2의 1-1)
+      additional-public-keys: ${JWT_ADDITIONAL_PUBLIC_KEYS:}
       issuer: ai-interview
       access-token-ttl: 30m
       # Refresh Token 유지 시간 (설계 문서 3-2의 1-1). 로그인 때 rememberMe로 고르고 재발급해도 최대 기한은 늘지 않는다.

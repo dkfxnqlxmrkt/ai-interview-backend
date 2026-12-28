@@ -13,8 +13,6 @@ app:
   scheduling:
     enabled: false
   auth:
-    jwt:
-      secret: test-jwt-secret-key-must-be-at-least-32-bytes-long
     oauth2:
       redirect-uri: http://localhost:5173/oauth2/callback
   cors:

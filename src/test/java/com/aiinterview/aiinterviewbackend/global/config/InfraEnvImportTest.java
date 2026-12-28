@@ -30,18 +30,18 @@ class InfraEnvImportTest {
 
         ConfigDataEnvironmentPostProcessor.applyTo(environment);
 
-        assertThat(environment.resolvePlaceholders("${JWT_SECRET}")).isEqualTo("fake-jwt-secret");
+        assertThat(environment.resolvePlaceholders("${JWT_PRIVATE_KEY}")).isEqualTo("fake+private/key==");
         assertThat(environment.resolvePlaceholders("${DB_USER:ai_interview}")).isEqualTo("fake_user");
         assertThat(environment.resolvePlaceholders("${DB_NAME:ai_interview}")).isEqualTo("ai_interview");
     }
 
     @Test
     void 같은_키의_환경변수가_있으면_환경변수가_우선한다() throws IOException {
-        StandardEnvironment environment = environmentImporting(writeEnvFile(), Map.of("JWT_SECRET", "from-env"));
+        StandardEnvironment environment = environmentImporting(writeEnvFile(), Map.of("JWT_PRIVATE_KEY", "from-env"));
 
         ConfigDataEnvironmentPostProcessor.applyTo(environment);
 
-        assertThat(environment.getProperty("JWT_SECRET")).isEqualTo("from-env");
+        assertThat(environment.getProperty("JWT_PRIVATE_KEY")).isEqualTo("from-env");
         assertThat(environment.getProperty("DB_USER")).isEqualTo("fake_user");
     }
 
@@ -51,7 +51,7 @@ class InfraEnvImportTest {
 
         ConfigDataEnvironmentPostProcessor.applyTo(environment);
 
-        assertThat(environment.containsProperty("JWT_SECRET")).isFalse();
+        assertThat(environment.containsProperty("JWT_PRIVATE_KEY")).isFalse();
     }
 
     @Test
@@ -70,7 +70,7 @@ class InfraEnvImportTest {
         Files.writeString(envFile, """
                 # 가짜 값
                 DB_USER=fake_user
-                JWT_SECRET=fake-jwt-secret
+                JWT_PRIVATE_KEY=fake+private/key==
                 """);
         return envFile;
     }

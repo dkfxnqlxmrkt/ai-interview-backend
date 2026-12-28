@@ -6,7 +6,7 @@ AI 면접 시스템의 Spring Boot 백엔드 레포지토리. 멀티레포 구�
 
 - Java 25, Spring Boot 4.2, Gradle 9 (Wrapper 사용)
 - Spring Web MVC, Data JPA, Validation, Actuator, Lombok, Jackson 3 (`tools.jackson.*`)
-- Spring Security 7: JWT Resource Server(HS256), OAuth2 Client(Google)
+- Spring Security 7: JWT Resource Server(RS256, 공개키는 `GET /.well-known/jwks.json`), OAuth2 Client(Google)
 - PostgreSQL + pgvector, Flyway 마이그레이션
 - Kafka(Spring Kafka): 도메인 이벤트를 커밋 후(AFTER_COMMIT) 발행, `report.generated` 소비(재시도·DLQ)
 - SSE(`SseEmitter`) 리포트 알림, 이메일 알림(Spring Mail, 기본 꺼짐)
@@ -25,6 +25,7 @@ AI 면접 시스템의 Spring Boot 백엔드 레포지토리. 멀티레포 구�
 
 - 테스트: Docker만 실행 중이면 된다. Testcontainers가 `pgvector/pgvector:pg17`·`apache/kafka:3.8.0` 컨테이너를 띄우고 Flyway 마이그레이션까지 적용한다.
   - 통합 테스트는 `@IntegrationTest`(`support` 패키지)를 붙인다. Testcontainers + MockMvc + `test` 프로필(`application-test.yml`)이 적용되고, 같은 설정의 테스트끼리 컨텍스트를 재사용한다.
+  - JWT 서명 키는 테스트 JVM마다 새로 만든다(`support/JwtTestKeys`). 테스트용 개인키를 커밋하지 않는다.
   - 테스트 데이터는 공유 DB에 남으므로 아이디·이메일은 UUID로 매번 다르게 만든다.
   - 테스트에서는 주기 작업(`app.scheduling.enabled=false`)을 끈다. 하트비트·분석 타임아웃 로직은 서비스를 직접 호출해 테스트하고, 등록 여부는 `ApplicationContextRunner` 테스트로 확인한다.
   - Kafka 토픽은 테스트끼리 공유하므로 메시지 키(테스트가 만든 sessionId·userId)로 걸러서 본다. (`support/KafkaTestRecords`)
@@ -44,7 +45,7 @@ AI 면접 시스템의 Spring Boot 백엔드 레포지토리. 멀티레포 구�
 ```
 
 - `local` 프로필 + `localhost:5432` PostgreSQL, `localhost:9092` Kafka(`ai-interview-infra`의 docker compose) 필요. DB 주소는 `application.yml`이 `DB_HOST`(기본 `localhost`)·`DB_PORT`(기본 `5432`)·`DB_NAME`·`DB_USER`로 만들고, Kafka 주소는 `application-local.yml`에 있다.
-  - 비밀값은 `../ai-interview-infra/.env` 하나만 채우면 된다(키 목록은 infra `.env.example`, 필수: `DB_NAME`·`DB_USER`(기본 `ai_interview`), `DB_PASSWORD`, `JWT_SECRET`(32바이트 이상), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`). `local` 프로필만 `spring.config.import: optional:file:../ai-interview-infra/.env[.properties]`로 읽고, 파일이 없으면 무시한다.
+  - 비밀값은 `../ai-interview-infra/.env` 하나만 채우면 된다(키 목록은 infra `.env.example`, 필수: `DB_NAME`·`DB_USER`(기본 `ai_interview`), `DB_PASSWORD`, `JWT_PRIVATE_KEY`(RSA 2048비트 이상 PKCS#8 DER의 Base64 한 줄, 만드는 명령은 `docs/docker.md`), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`). `local` 프로필만 `spring.config.import: optional:file:../ai-interview-infra/.env[.properties]`로 읽고, 파일이 없으면 무시한다.
   - 같은 키의 OS 환경변수가 있으면 환경변수가 `.env`보다 우선한다(Spring 외부 설정 우선순위: 환경변수 > config 파일·import). `.env`는 properties 형식으로 읽으므로 값을 따옴표로 감싸지 않는다.
   - `local` 외 프로필은 `OAUTH2_REDIRECT_URI`, `CORS_ALLOWED_ORIGINS`, `AI_WORKER_BASE_URL`, `KAFKA_BOOTSTRAP_SERVERS`도 필요하고, 로그가 JSON(설계 문서 4-2 형식)으로 출력된다.
   - 메일(SMTP): `MAIL_HOST`(기본 `localhost`), `MAIL_PORT`(기본 `1025`, 로컬 Mailpit), `MAIL_USERNAME`·`MAIL_PASSWORD`(있을 때만 SMTP 인증), `MAIL_FROM`(기본 `no-reply@ai-interview.localhost`). 가입 인증 코드 메일은 항상 보내므로 SMTP가 없으면 일반 가입이 `503 EMAIL_SEND_FAILED`다. 로컬은 infra compose의 Mailpit(웹 `http://localhost:8025`)에서 받은 메일을 본다.
