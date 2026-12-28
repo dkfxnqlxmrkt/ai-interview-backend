@@ -11,7 +11,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * AI Worker가 발행한 {@code report.generated}를 소비한다 (Consumer Group {@code notification-sender}, 설계 문서 3-3의 1장·5장).
+ * AI Worker와 Core API(분석 타임아웃)가 발행한 {@code report.generated}를 소비한다 (Consumer Group {@code notification-sender}, 설계 문서 3-3의 1장·5장).
  *
  * <p>형식이 계약과 다르면 재시도 없이 DLQ로 보내고(JSON 파싱 실패, {@link InvalidEventException}), 그 밖의 처리 실패는 재시도 후 DLQ로
  * 보낸다 ({@code KafkaConsumerConfig}). 헤더 {@code X-Trace-Id}는 공통 인터셉터가 MDC에 바인딩한다.
