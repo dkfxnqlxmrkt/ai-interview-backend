@@ -20,5 +20,5 @@ import org.springframework.test.context.ActiveProfiles;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import({TestcontainersConfiguration.class, WireMockConfiguration.class})
+@Import({TestcontainersConfiguration.class, WireMockConfiguration.class, JwtTestKeys.class})
 public @interface IntegrationTest {}

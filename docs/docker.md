@@ -49,7 +49,8 @@ docker pull ghcr.io/dkfxnqlxmrkt/ai-interview-backend:develop
 | `DB_NAME` `DB_USER` | | `ai_interview` | infra `.env`와 같은 키 |
 | `DB_PASSWORD` | ✓ | | |
 | `KAFKA_BOOTSTRAP_SERVERS` | ✓ | | 브로커 주소. compose 네트워크 컨테이너는 `kafka:29092`, 호스트 프로세스는 `localhost:9092` |
-| `JWT_SECRET` | ✓ | | HS256 키, 32바이트 이상 |
+| `JWT_PRIVATE_KEY` | ✓ | | Access Token 서명 개인키(RS256). RSA 2048비트 이상, PKCS#8 DER의 Base64 한 줄. 형식이 틀리면 기동하지 않는다 |
+| `JWT_ADDITIONAL_PUBLIC_KEYS` | | (빈 값) | 키 교체 때 함께 받는 공개키(새 키·이전 키). X.509 SubjectPublicKeyInfo DER의 Base64, 쉼표로 구분 |
 | `GOOGLE_CLIENT_ID` `GOOGLE_CLIENT_SECRET` | ✓ | | Google OAuth2 |
 | `OAUTH2_REDIRECT_URI` | ✓ | | 로그인 후 돌아갈 프론트엔드 주소 |
 | `CORS_ALLOWED_ORIGINS` | ✓ | | 프론트엔드 Origin |
@@ -59,6 +60,14 @@ docker pull ghcr.io/dkfxnqlxmrkt/ai-interview-backend:develop
 | 메일(SMTP) | | `MAIL_HOST`=`localhost`, `MAIL_PORT`=`1025`, `MAIL_FROM`=`no-reply@ai-interview.localhost` | `MAIL_USERNAME` `MAIL_PASSWORD`(있을 때만 SMTP 인증). 가입 인증 코드 메일은 항상 보낸다. 리포트 완료 이메일은 `APP_NOTIFICATION_EMAIL_ENABLED=true`일 때만 |
 
 - DB 주소는 `application.yml`의 `jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}`로 만든다. JDBC URL을 통째로 바꿔야 하면 `SPRING_DATASOURCE_URL`이 우선한다.
+- JWT 키는 아래 명령으로 만든다. OpenSSL 3.0의 `genpkey -outform DER`는 PKCS#1을 내므로 `pkcs8`을 거친다. 공개키는 `GET /.well-known/jwks.json`(인증 없음)으로 제공한다. 키 교체 순서는 설계 문서 3-2의 1-1을 따른다.
+
+```bash
+# JWT_PRIVATE_KEY
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 | openssl pkcs8 -topk8 -nocrypt -outform DER | base64 -w0
+# 개인키에서 JWT_ADDITIONAL_PUBLIC_KEYS에 넣을 공개키 뽑기
+printf %s "$JWT_PRIVATE_KEY" | base64 -d | openssl pkey -inform DER -pubout -outform DER | base64 -w0
+```
 
 ## 실행
 

@@ -37,7 +37,12 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 public class SecurityConfig {
 
     private static final String[] PUBLIC_ENDPOINTS = {
-        "/api/v1/auth/**", "/oauth2/authorization/**", "/login/oauth2/code/**", "/actuator/health/**", "/error"
+        "/api/v1/auth/**",
+        "/oauth2/authorization/**",
+        "/login/oauth2/code/**",
+        "/.well-known/jwks.json",
+        "/actuator/health/**",
+        "/error"
     };
 
     private final JsonAuthenticationEntryPoint authenticationEntryPoint;
