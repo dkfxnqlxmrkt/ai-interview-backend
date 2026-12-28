@@ -90,8 +90,8 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * 클라이언트가 이미 연결을 끊은 응답(SSE 탭 닫기 등)에 쓰려다 난 오류. 응답을 쓸 수 없으므로 아무것도 하지 않는다. 이미 시작한
-     * {@code text/event-stream} 응답에 JSON 에러를 쓰려 하지 않도록 {@link #handleUnexpected}보다 먼저 잡는다.
+     * 클라이언트가 이미 연결을 끊은 응답에 쓰려다 난 오류. 비동기가 아닌 응답에서도 난다. 응답을 쓸 수 없으므로 아무것도 하지 않고,
+     * {@link #handleUnexpected}가 {@code ERROR} 로그를 남기지 않도록 먼저 잡는다.
      */
     @ExceptionHandler(AsyncRequestNotUsableException.class)
     public void handleAsyncRequestNotUsable(AsyncRequestNotUsableException e) {

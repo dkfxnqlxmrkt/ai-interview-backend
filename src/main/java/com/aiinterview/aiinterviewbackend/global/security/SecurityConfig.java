@@ -59,9 +59,8 @@ public class SecurityConfig {
                 .logout(AbstractHttpConfigurer::disable)
                 // SecurityContext를 세션에 저장하지 않는다. (OAuth2 인가 요청 상태 보관에만 세션이 잠깐 쓰인다)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                // SSE 등 비동기 응답이 끝날 때의 재디스패치(ASYNC)와 오류 페이지(ERROR)는 최초 요청에서 이미 인가했으므로 허용한다.
-                // 인증 정보는 요청 속성으로 이어지지만, 재디스패치가 인가 규칙 변경에 영향받지 않도록 명시한다.
-                .authorizeHttpRequests(auth -> auth.dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR)
+                // 오류 페이지(ERROR) 재디스패치는 최초 요청에서 이미 인가했으므로 허용한다.
+                .authorizeHttpRequests(auth -> auth.dispatcherTypeMatchers(DispatcherType.ERROR)
                         .permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**")
                         .permitAll()

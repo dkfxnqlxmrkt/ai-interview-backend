@@ -23,7 +23,7 @@ public class InterviewSchedulingConfig implements SchedulingConfigurer {
         taskRegistrar.addFixedDelayTask(this::failTimedOutSessions, properties.analysisTimeoutCheckInterval());
     }
 
-    /** 실행마다 traceId를 새로 붙여 한 번의 정리와 그로 인한 SSE 전송 로그를 묶어 볼 수 있게 한다. */
+    /** 실행마다 traceId를 새로 붙여 한 번의 정리와 그로 인한 이벤트 발행·알림 로그를 묶어 볼 수 있게 한다. */
     private void failTimedOutSessions() {
         MDC.put(TraceIdFilter.MDC_KEY, TraceIdFilter.newTraceId());
         try {
