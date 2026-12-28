@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.ai-interview/events/user.withdrawn.schema.json",
+  "title": "user.withdrawn",
+  "description": "Core API → 알림 서비스(분리 전에는 소비자 없음). 회원 탈퇴 커밋 뒤 발행. 키 userId.",
+  "x-source": [
+    "Confluence 3-3 문서 2장 2-4",
+    "backend UserWithdrawnEvent, UserEventKafkaListener, KafkaEventPublisher, EventEnvelope"
+  ],
+  "type": "object",
+  "required": [
+    "eventId",
+    "traceId",
+    "eventType",
+    "occurredAt",
+    "payload"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+      "description": "UUID. 헤더 X-Event-Id와 같은 값"
+    },
+    "traceId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9-]{1,64}$",
+      "description": "헤더 X-Trace-Id와 같은 값"
+    },
+    "eventType": {
+      "const": "USER_WITHDRAWN"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})$",
+      "description": "오프셋을 포함한 ISO-8601 (예: 2026-12-03T11:30:00.123+09:00). 오프셋 없는 값은 위반"
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "userId"
+      ],
+      "properties": {
+        "userId": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

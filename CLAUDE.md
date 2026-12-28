@@ -8,7 +8,7 @@ AI 면접 시스템의 Spring Boot 백엔드 레포지토리. 멀티레포 구�
 - Spring Web MVC, Data JPA, Validation, Actuator, Lombok, Jackson 3 (`tools.jackson.*`)
 - Spring Security 7: JWT Resource Server(RS256, 공개키는 `GET /.well-known/jwks.json`), OAuth2 Client(Google)
 - PostgreSQL + pgvector, Flyway 마이그레이션
-- Kafka(Spring Kafka): 도메인 이벤트를 커밋 후(AFTER_COMMIT) 발행, `report.generated` 소비(재시도·DLQ)
+- Kafka(Spring Kafka): 도메인 이벤트를 커밋 후(AFTER_COMMIT) 발행(면접·탈퇴·분석 타임아웃), `report.generated` 소비(재시도·DLQ)
 - SSE(`SseEmitter`) 리포트 알림, 이메일 알림(Spring Mail, 기본 꺼짐)
 
 ## 검증 명령

@@ -10,11 +10,13 @@ public final class KafkaTopics {
     public static final String ANSWER_SUBMITTED = "answer.submitted";
     public static final String INTERVIEW_COMPLETED = "interview.completed";
     public static final String REPORT_GENERATED = "report.generated";
+    public static final String USER_WITHDRAWN = "user.withdrawn";
 
     public static final String DLQ_SUFFIX = ".dlq";
 
     /** 원본 토픽. {@link KafkaTopicConfig}가 각각의 {@code .dlq} 토픽과 함께 선언한다. */
-    public static final List<String> SOURCE_TOPICS = List.of(ANSWER_SUBMITTED, INTERVIEW_COMPLETED, REPORT_GENERATED);
+    public static final List<String> SOURCE_TOPICS =
+            List.of(ANSWER_SUBMITTED, INTERVIEW_COMPLETED, REPORT_GENERATED, USER_WITHDRAWN);
 
     private KafkaTopics() {}
 

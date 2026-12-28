@@ -13,10 +13,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.aiinterview.aiinterviewbackend.auth.api.RefreshTokenCookies;
+import com.aiinterview.aiinterviewbackend.auth.application.AuthService;
 import com.aiinterview.aiinterviewbackend.auth.application.TokenService;
 import com.aiinterview.aiinterviewbackend.notification.application.SseEmitterRegistry;
 import com.aiinterview.aiinterviewbackend.support.Contracts;
 import com.aiinterview.aiinterviewbackend.support.IntegrationTest;
+import com.aiinterview.aiinterviewbackend.support.KafkaTestRecords;
 import com.aiinterview.aiinterviewbackend.support.RefreshCookies;
 import com.aiinterview.aiinterviewbackend.support.ReportGeneratedMessages;
 import com.aiinterview.aiinterviewbackend.support.TestUsers;
@@ -25,19 +27,24 @@ import com.aiinterview.aiinterviewbackend.user.domain.UserRepository;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import jakarta.servlet.http.Cookie;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** 회원 탈퇴 (설계 문서 3-2의 1-9, 삭제 범위는 3-1의 11장). */
@@ -58,6 +65,15 @@ class WithdrawalIntegrationTest {
 
     @Autowired
     KafkaTemplate<String, String> kafkaTemplate;
+
+    @Autowired
+    KafkaAdmin kafkaAdmin;
+
+    @Autowired
+    AuthService authService;
+
+    @Autowired
+    TransactionTemplate transactionTemplate;
 
     @Autowired
     TokenService tokenService;
@@ -169,6 +185,29 @@ class WithdrawalIntegrationTest {
                         .isEqualTo(2));
         assertThat(rowCounts(account))
                 .allSatisfy((table, count) -> assertThat(count).as(table).isZero());
+    }
+
+    @Test
+    void 탈퇴가_커밋되면_user_withdrawn을_계약대로_한_번_발행하고_롤백되면_발행하지_않는다() throws Exception {
+        Account account = signupWithData();
+        transactionTemplate.executeWithoutResult(tx -> {
+            authService.withdraw(account.id(), PASSWORD, null);
+            tx.setRollbackOnly();
+        });
+        assertThat(userRepository.existsById(account.id())).isTrue();
+
+        // 이어서 커밋한 건만 발행돼야 한다.
+        withdraw(account.authorization(), Map.of("currentPassword", PASSWORD)).andExpect(status().isNoContent());
+
+        List<ConsumerRecord<String, String>> records =
+                KafkaTestRecords.receive(kafkaAdmin, "user.withdrawn", String.valueOf(account.id()), 1);
+        assertThat(records).hasSize(1);
+        ConsumerRecord<String, String> record = records.getFirst();
+        Contracts.assertValid(Contracts.USER_WITHDRAWN, record.value());
+        JsonNode body = jsonMapper.readTree(record.value());
+        assertThat(body.get("payload").get("userId").asLong()).isEqualTo(account.id());
+        assertThat(KafkaTestRecords.header(record, "X-Event-Id"))
+                .isEqualTo(body.get("eventId").asString());
     }
 
     @Test
