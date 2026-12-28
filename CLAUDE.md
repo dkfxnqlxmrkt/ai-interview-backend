@@ -8,8 +8,8 @@ AI 면접 시스템의 Spring Boot 백엔드 레포지토리. 멀티레포 구�
 - Spring Web MVC, Data JPA, Validation, Actuator, Lombok, Jackson 3 (`tools.jackson.*`)
 - Spring Security 7: JWT Resource Server(RS256, 공개키는 `GET /.well-known/jwks.json`), OAuth2 Client(Google)
 - PostgreSQL + pgvector, Flyway 마이그레이션
-- Kafka(Spring Kafka): 도메인 이벤트를 커밋 후(AFTER_COMMIT) 발행(면접·탈퇴·분석 타임아웃), `report.generated` 소비(재시도·DLQ)
-- SSE(`SseEmitter`) 리포트 알림, 이메일 알림(Spring Mail, 기본 꺼짐)
+- Kafka(Spring Kafka): 도메인 이벤트를 커밋 후(AFTER_COMMIT) 발행(면접·탈퇴·분석 타임아웃). 소비하는 토픽은 없다
+- 이메일(Spring Mail): 가입·계정 찾기 인증 코드. 화면 알림(SSE)과 리포트 완료 메일은 `ai-interview-notification`이 맡는다
 
 ## 검증 명령
 
@@ -27,9 +27,8 @@ AI 면접 시스템의 Spring Boot 백엔드 레포지토리. 멀티레포 구�
   - 통합 테스트는 `@IntegrationTest`(`support` 패키지)를 붙인다. Testcontainers + MockMvc + `test` 프로필(`application-test.yml`)이 적용되고, 같은 설정의 테스트끼리 컨텍스트를 재사용한다.
   - JWT 서명 키는 테스트 JVM마다 새로 만든다(`support/JwtTestKeys`). 테스트용 개인키를 커밋하지 않는다.
   - 테스트 데이터는 공유 DB에 남으므로 아이디·이메일은 UUID로 매번 다르게 만든다.
-  - 테스트에서는 주기 작업(`app.scheduling.enabled=false`)을 끈다. 하트비트·분석 타임아웃 로직은 서비스를 직접 호출해 테스트하고, 등록 여부는 `ApplicationContextRunner` 테스트로 확인한다.
+  - 테스트에서는 주기 작업(`app.scheduling.enabled=false`)을 끈다. 분석 타임아웃 로직은 서비스를 직접 호출해 테스트하고, 등록 여부는 `ApplicationContextRunner` 테스트로 확인한다.
   - Kafka 토픽은 테스트끼리 공유하므로 메시지 키(테스트가 만든 sessionId·userId)로 걸러서 본다. (`support/KafkaTestRecords`)
-  - `@MockitoBean`·`@TestPropertySource`로 컨텍스트를 따로 띄우는 테스트는 `app.notification.consumer-group`을 다르게 준다. 같은 Consumer Group이면 컨텍스트끼리 파티션을 나눠 가져 다른 테스트가 메시지를 받지 못한다.
 
 ### CI (GitHub Actions)
 
@@ -49,7 +48,6 @@ AI 면접 시스템의 Spring Boot 백엔드 레포지토리. 멀티레포 구�
   - 같은 키의 OS 환경변수가 있으면 환경변수가 `.env`보다 우선한다(Spring 외부 설정 우선순위: 환경변수 > config 파일·import). `.env`는 properties 형식으로 읽으므로 값을 따옴표로 감싸지 않는다.
   - `local` 외 프로필은 `OAUTH2_REDIRECT_URI`, `CORS_ALLOWED_ORIGINS`, `AI_WORKER_BASE_URL`, `KAFKA_BOOTSTRAP_SERVERS`도 필요하고, 로그가 JSON(설계 문서 4-2 형식)으로 출력된다.
   - 메일(SMTP): `MAIL_HOST`(기본 `localhost`), `MAIL_PORT`(기본 `1025`, 로컬 Mailpit), `MAIL_USERNAME`·`MAIL_PASSWORD`(있을 때만 SMTP 인증), `MAIL_FROM`(기본 `no-reply@ai-interview.localhost`). 가입 인증 코드 메일은 항상 보내므로 SMTP가 없으면 일반 가입이 `503 EMAIL_SEND_FAILED`다. 로컬은 infra compose의 Mailpit(웹 `http://localhost:8025`)에서 받은 메일을 본다.
-  - 리포트 완료 이메일 알림(선택): `APP_NOTIFICATION_EMAIL_ENABLED=true`
 
 ## 컨테이너 이미지
 
@@ -68,9 +66,8 @@ docker build -t ai-interview-backend:local .
 - 기능별 패키지: `{feature}/api`(컨트롤러·요청/응답), `{feature}/application`(서비스), `{feature}/domain`(엔티티·리포지토리)
   - `global/error`: `ErrorCode` + `BusinessException`을 던지면 `GlobalExceptionHandler`가 공통 에러 응답으로 변환
   - `global/trace`: `X-Trace-Id` → MDC `traceId`, `global/security`: Security·CORS 설정
-  - `global/kafka`: 토픽 선언(`KafkaTopics`), 공통 본문·헤더를 붙여 발행하는 `KafkaEventPublisher`, Consumer 재시도·DLQ(`KafkaConsumerConfig`), 멱등성 기록(`ProcessedEvents`)
+  - `global/kafka`: 토픽 선언(`KafkaTopics`), 공통 본문·헤더를 붙여 발행하는 `KafkaEventPublisher`. 토픽 8개(원본 4 + `.dlq` 4)는 소비하는 서비스가 달라도 모두 이 레포가 선언한다
   - `global/config`: 스케줄링(`app.scheduling.enabled`), `@Async`(MDC 전달)
-  - `notification`: SSE 구독·연결 관리, `report.generated` Consumer, 이메일 발송
 
 ## 개발 규칙
 
@@ -83,11 +80,10 @@ docker build -t ai-interview-backend:local .
 - Kafka 발행은 도메인 이벤트(`publishEvent`) → `@TransactionalEventListener(AFTER_COMMIT)` → `KafkaEventPublisher` 순서로 한다. 도메인 이벤트는 `@Transactional` 메서드 안에서 발행해야 리스너가 실행된다.
 - `KafkaTemplate.send().get()`으로 기다리지 않고, 발행 실패는 예외 대신 `ERROR` 로그로만 남긴다. (커밋 후 예외를 던지면 API가 500으로 응답한다)
 - 메시지 형식(본문·헤더·키)은 설계 문서 3-3 2장을 따른다.
-- Consumer는 비즈니스 로직과 같은 트랜잭션에서 `ProcessedEvents.markProcessed(eventId, consumerGroup)`를 호출하고, `false`면 건너뛴다. SSE·이메일 같은 DB 밖 부수 효과는 커밋 후(AFTER_COMMIT)에 실행한다.
-- 계약과 다른 메시지는 `InvalidEventException`을 던진다. 재시도 없이 바로 `<토픽>.dlq`로 간다. 그 밖의 예외는 3회 재시도 후 DLQ로 간다.
+- 이 레포에는 Consumer가 없다. DB의 `processed_events` 테이블은 AI Worker가 멱등성 기록에 쓰므로 지우지 않는다.
 
 ### 레포 간 계약
-- `src/test/resources/contracts/`(JSON Schema + 예시, 구조는 그 폴더 `README.md`)가 backend·worker·frontend 계약의 기계 검증용 원본이다. worker·frontend CI가 `develop`에서 이 폴더를 받아 검증한다.
+- `src/test/resources/contracts/`(JSON Schema + 예시, 구조는 그 폴더 `README.md`)가 backend·worker·notification·frontend 계약의 기계 검증용 원본이다. worker·notification·frontend CI가 `develop`에서 이 폴더를 받아 검증한다.
 - REST 응답·Kafka 이벤트·AI Worker 요청 형식을 바꾸면 같은 PR에서 스키마·예시를 함께 바꾼다(원본 Confluence 문서 → backend → 소비 레포 순서). 계약 테스트는 `contract` 패키지, 검증 헬퍼는 `support/Contracts`.
 
 ### 보안
@@ -112,7 +108,7 @@ Claude Code 작업 시 추가 사항:
 
 - 스테이징 제외: `.env*`(`.env.example` 제외), `application-secret*.yml`, `build/`, `.gradle/`
 - 같은 커밋에 둘 것: Flyway 마이그레이션(`V{n}__*.sql`)과 그것을 쓰는 엔티티 변경. `ddl-auto: validate`라 따로 두면 중간 커밋에서 애플리케이션·테스트가 뜨지 않는다.
-- scope: 기능 패키지명(`auth`, `admin`, `user`, `interview`, `notification`) 또는 영역(`db`, `kafka`, `claude`, `config`)
+- scope: 기능 패키지명(`auth`, `admin`, `user`, `interview`) 또는 영역(`db`, `kafka`, `claude`, `config`)
 
 ## PR 확인 사항
 

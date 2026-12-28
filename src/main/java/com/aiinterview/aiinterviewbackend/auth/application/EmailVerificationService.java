@@ -26,7 +26,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 /**
  * 이메일 인증 코드 (설계 문서 3-2의 1-6 가입, 1-8 아이디 찾기·비밀번호 재설정). 코드는 용도별로 따로 저장한다.
  *
- * <p>인증 메일은 리포트 알림 메일 설정({@code app.notification.email.enabled})과 상관없이 항상 보낸다.
+ * <p>인증 메일은 항상 보낸다. 리포트 완료 메일은 알림 서비스가 맡는다.
  */
 @Slf4j
 @Service

@@ -20,14 +20,12 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.KafkaException;
 import org.springframework.kafka.core.KafkaTemplate;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.json.JsonMapper;
 
 /** {@code user.withdrawn} 발행이 실패해도 탈퇴는 성공하는지 확인한다. {@code KafkaTemplate}을 바꾸므로 컨텍스트를 따로 띄운다. */
 @IntegrationTest
-@TestPropertySource(properties = "app.notification.consumer-group=notification-sender-withdrawal-failure-test")
 class WithdrawalKafkaFailureIntegrationTest {
 
     @MockitoBean

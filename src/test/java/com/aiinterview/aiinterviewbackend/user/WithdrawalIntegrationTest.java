@@ -3,30 +3,24 @@ package com.aiinterview.aiinterviewbackend.user;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.aiinterview.aiinterviewbackend.auth.api.RefreshTokenCookies;
 import com.aiinterview.aiinterviewbackend.auth.application.AuthService;
 import com.aiinterview.aiinterviewbackend.auth.application.TokenService;
-import com.aiinterview.aiinterviewbackend.notification.application.SseEmitterRegistry;
 import com.aiinterview.aiinterviewbackend.support.Contracts;
 import com.aiinterview.aiinterviewbackend.support.IntegrationTest;
 import com.aiinterview.aiinterviewbackend.support.KafkaTestRecords;
 import com.aiinterview.aiinterviewbackend.support.RefreshCookies;
-import com.aiinterview.aiinterviewbackend.support.ReportGeneratedMessages;
 import com.aiinterview.aiinterviewbackend.support.TestUsers;
 import com.aiinterview.aiinterviewbackend.support.WireMockConfiguration;
 import com.aiinterview.aiinterviewbackend.user.domain.UserRepository;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import jakarta.servlet.http.Cookie;
-import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -38,7 +32,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.KafkaAdmin;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
@@ -64,9 +57,6 @@ class WithdrawalIntegrationTest {
     JdbcTemplate jdbcTemplate;
 
     @Autowired
-    KafkaTemplate<String, String> kafkaTemplate;
-
-    @Autowired
     KafkaAdmin kafkaAdmin;
 
     @Autowired
@@ -80,9 +70,6 @@ class WithdrawalIntegrationTest {
 
     @Autowired
     UserRepository userRepository;
-
-    @Autowired
-    SseEmitterRegistry sseEmitterRegistry;
 
     record Account(Long id, String loginId, String email, String authorization, Cookie refreshToken, Long sessionId) {}
 
@@ -145,44 +132,6 @@ class WithdrawalIntegrationTest {
                         Map.of("occupation", "ICT", "experience", "NEW"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("USER_NOT_FOUND"));
-        assertThat(rowCounts(account))
-                .allSatisfy((table, count) -> assertThat(count).as(table).isZero());
-    }
-
-    @Test
-    void 열린_SSE를_닫고_늦게_온_리포트_이벤트는_오류_없이_처리하며_기록을_만들지_않는다() throws Exception {
-        Account account = signupWithData();
-        mockMvc.perform(get("/api/v1/notifications/subscribe")
-                        .header(HttpHeaders.AUTHORIZATION, account.authorization())
-                        .accept(MediaType.TEXT_EVENT_STREAM))
-                .andExpect(request().asyncStarted());
-        assertThat(sseEmitterRegistry.connectionCount(account.id())).isEqualTo(1);
-
-        withdraw(account.authorization(), Map.of("currentPassword", PASSWORD)).andExpect(status().isNoContent());
-        assertThat(sseEmitterRegistry.connectionCount(account.id())).isZero();
-
-        String completed = UUID.randomUUID().toString();
-        String failed = UUID.randomUUID().toString();
-        ReportGeneratedMessages.send(
-                kafkaTemplate,
-                account.id(),
-                completed,
-                ReportGeneratedMessages.completed(jsonMapper, completed, account.id(), account.sessionId(), 305));
-        ReportGeneratedMessages.send(
-                kafkaTemplate,
-                account.id(),
-                failed,
-                ReportGeneratedMessages.failed(jsonMapper, failed, account.id(), account.sessionId()));
-
-        // 처리 트랜잭션이 커밋돼야 기록이 남는다. 실패해 재시도·DLQ로 가면 남지 않는다.
-        await().atMost(Duration.ofSeconds(15))
-                .untilAsserted(() -> assertThat(jdbcTemplate.queryForObject(
-                                "SELECT COUNT(*) FROM processed_events WHERE event_id IN (?::uuid, ?::uuid)"
-                                        + " AND consumer_group = 'notification-sender'",
-                                Integer.class,
-                                completed,
-                                failed))
-                        .isEqualTo(2));
         assertThat(rowCounts(account))
                 .allSatisfy((table, count) -> assertThat(count).as(table).isZero());
     }

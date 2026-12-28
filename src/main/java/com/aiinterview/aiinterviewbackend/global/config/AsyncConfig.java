@@ -8,7 +8,7 @@ import org.springframework.core.task.TaskDecorator;
 import org.springframework.scheduling.annotation.EnableAsync;
 
 /**
- * {@code @Async}를 켠다 (리포트 완료 이메일 발송 등). Boot가 구성한 {@code applicationTaskExecutor}에서 실행된다.
+ * {@code @Async}를 켠다 (계정 찾기 인증 코드 메일 발송). Boot가 구성한 {@code applicationTaskExecutor}에서 실행된다.
  *
  * <p>스케줄링과 달리 테스트에서도 켜 둔다. 비동기 작업은 테스트의 DB 시각 조작과 겹치지 않는다.
  */

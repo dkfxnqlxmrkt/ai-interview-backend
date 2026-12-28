@@ -57,7 +57,7 @@ docker pull ghcr.io/dkfxnqlxmrkt/ai-interview-backend:develop
 | `AI_WORKER_BASE_URL` | ✓ | | AI Worker 주소. 기동·헬스 체크에는 Worker가 떠 있지 않아도 된다(질문 생성 요청 때만 호출) |
 | `JAVA_TOOL_OPTIONS` | | `-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError` | JVM 옵션. 바꾸면 기본값을 통째로 덮어쓴다. 확정 값은 AIS-27 |
 | `SERVER_PORT` | | `8080` | |
-| 메일(SMTP) | | `MAIL_HOST`=`localhost`, `MAIL_PORT`=`1025`, `MAIL_FROM`=`no-reply@ai-interview.localhost` | `MAIL_USERNAME` `MAIL_PASSWORD`(있을 때만 SMTP 인증). 가입 인증 코드 메일은 항상 보낸다. 리포트 완료 이메일은 `APP_NOTIFICATION_EMAIL_ENABLED=true`일 때만 |
+| 메일(SMTP) | | `MAIL_HOST`=`localhost`, `MAIL_PORT`=`1025`, `MAIL_FROM`=`no-reply@ai-interview.localhost` | `MAIL_USERNAME` `MAIL_PASSWORD`(있을 때만 SMTP 인증). 가입·계정 찾기 인증 코드 메일에 쓴다. 리포트 완료 이메일은 `ai-interview-notification`이 보낸다 |
 
 - DB 주소는 `application.yml`의 `jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}`로 만든다. JDBC URL을 통째로 바꿔야 하면 `SPRING_DATASOURCE_URL`이 우선한다.
 - JWT 키는 아래 명령으로 만든다. OpenSSL 3.0의 `genpkey -outform DER`는 PKCS#1을 내므로 `pkcs8`을 거친다. 공개키는 `GET /.well-known/jwks.json`(인증 없음)으로 제공한다. 키 교체 순서는 설계 문서 3-2의 1-1을 따른다.

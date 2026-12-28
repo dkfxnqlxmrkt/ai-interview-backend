@@ -1,8 +1,6 @@
 package com.aiinterview.aiinterviewbackend.interview;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 
 import com.aiinterview.aiinterviewbackend.interview.application.AnalysisTimeoutService;
 import com.aiinterview.aiinterviewbackend.support.Contracts;
@@ -25,18 +23,15 @@ import org.awaitility.Awaitility;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * {@code ANALYZING}으로 10분이 지난 세션을 {@code FAILED}로 바꾸고 {@code report.generated}로 발행해 SSE {@code REPORT_FAILED}가 한 번 가는지 확인한다 (설계 문서 3-3의 4-4).
+ * {@code ANALYZING}으로 10분이 지난 세션을 {@code FAILED}로 바꾸고 {@code report.generated}를 계약대로 한 번 발행하는지 확인한다 (설계 문서 3-3의 4-4).
  *
  * <p>테스트에서는 스케줄링을 끄므로 서비스를 직접 호출한다. DB를 공유하므로 바뀐 건수가 아니라 이 테스트가 만든 세션의 상태로 확인한다.
  */
@@ -71,9 +66,8 @@ class AnalysisTimeoutIntegrationTest {
     }
 
     @Test
-    void 분석_중으로_10분이_지난_세션은_FAILED로_바꾸고_report_generated를_한_번_발행해_REPORT_FAILED가_한_번_온다() throws Exception {
+    void 분석_중으로_10분이_지난_세션은_FAILED로_바꾸고_report_generated를_한_번_발행한다() throws Exception {
         long sessionId = insertSession("ANALYZING", now.minusMinutes(10).minusSeconds(1));
-        MvcResult sse = subscribe();
 
         analysisTimeoutService.failTimedOutSessions(now);
 
@@ -86,14 +80,6 @@ class AnalysisTimeoutIntegrationTest {
         assertThat(body.get("payload").get("sessionId").asLong()).isEqualTo(sessionId);
         assertThat(body.get("payload").get("userId").asLong()).isEqualTo(user.id());
         assertThat(body.get("payload").get("status").asString()).isEqualTo("FAILED");
-
-        String expected = "id:" + body.get("eventId").asString() + "\nevent:REPORT_FAILED\ndata: {\"sessionId\":"
-                + sessionId + "}\n\n";
-        Awaitility.await()
-                .atMost(Duration.ofSeconds(15))
-                .untilAsserted(
-                        () -> assertThat(sse.getResponse().getContentAsString()).contains(expected));
-        assertThat(sse.getResponse().getContentAsString()).containsOnlyOnce("event:REPORT_FAILED");
     }
 
     @Test
@@ -204,13 +190,5 @@ class AnalysisTimeoutIntegrationTest {
     private String status(long sessionId) {
         return jdbcTemplate.queryForObject(
                 "SELECT status FROM interview_sessions WHERE idx = ?", String.class, sessionId);
-    }
-
-    private MvcResult subscribe() throws Exception {
-        return mockMvc.perform(get("/api/v1/notifications/subscribe")
-                        .header(HttpHeaders.AUTHORIZATION, user.authorization())
-                        .accept(MediaType.TEXT_EVENT_STREAM))
-                .andExpect(request().asyncStarted())
-                .andReturn();
     }
 }

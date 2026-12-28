@@ -39,7 +39,7 @@ public class InterviewEventKafkaListener {
                 KafkaTopics.INTERVIEW_COMPLETED, String.valueOf(event.sessionId()), INTERVIEW_COMPLETED, event);
     }
 
-    /** 분석 타임아웃을 AI Worker의 실패 알림과 같은 메시지로 발행한다 (설계 문서 3-3의 4-4). SSE는 Consumer가 보낸다. */
+    /** 분석 타임아웃을 AI Worker의 실패 알림과 같은 메시지로 발행한다 (설계 문서 3-3의 4-4). SSE는 알림 서비스가 보낸다. */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onAnalysisTimedOut(AnalysisTimedOutEvent event) {
         publisher.publish(

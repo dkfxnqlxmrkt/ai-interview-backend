@@ -35,7 +35,7 @@ public final class Contracts {
     public static final String AI_NEXT_REQUEST = "ai-worker/questions-next.request.schema.json";
     public static final String AI_NEXT_RESPONSE = "ai-worker/questions-next.response.schema.json";
 
-    // REST·SSE
+    // REST
     public static final String REST_TOKEN = "rest/auth/token.response.schema.json";
     public static final String REST_SIGNUP = "rest/auth/signup.response.schema.json";
     public static final String REST_LOGIN_ID_RECOVERY = "rest/auth/login-id-recovery.response.schema.json";
@@ -47,9 +47,6 @@ public final class Contracts {
     public static final String REST_GET_SESSION = "rest/interviews/get-session.response.schema.json";
     public static final String REST_GET_REPORT = "rest/interviews/get-report.response.schema.json";
     public static final String REST_ERROR = "rest/common/error.response.schema.json";
-    public static final String SSE_CONNECTED = "rest/notifications/sse-connected.data.schema.json";
-    public static final String SSE_REPORT_READY = "rest/notifications/sse-report-ready.data.schema.json";
-    public static final String SSE_REPORT_FAILED = "rest/notifications/sse-report-failed.data.schema.json";
 
     // 내부 REST
     public static final String INTERNAL_USER_CONTACT = "internal/users/contact.response.schema.json";

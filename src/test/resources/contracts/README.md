@@ -1,9 +1,10 @@
 # 레포 간 계약 (JSON Schema)
 
-backend·worker·frontend가 주고받는 형식의 **기계 검증용 원본**이다. 내용의 원본은 Confluence AIS 스페이스 문서(3-2 REST·SSE API, 3-3 Kafka 이벤트)이고, 이 폴더는 그것을 JSON Schema(draft 2020-12)와 예시로 옮긴 것이다.
+backend·worker·notification·frontend가 주고받는 형식의 **기계 검증용 원본**이다. 내용의 원본은 Confluence AIS 스페이스 문서(3-2 REST·SSE API, 3-3 Kafka 이벤트)이고, 이 폴더는 그것을 JSON Schema(draft 2020-12)와 예시로 옮긴 것이다.
 
-- backend: `./gradlew build`(테스트)에서 이 폴더로 자기가 만드는 것(발행 이벤트, AI Worker 요청, REST 응답)과 받는 것(`report.generated`, AI Worker 응답)을 검증한다.
-- worker·frontend: CI에서 backend `develop`의 이 폴더를 sparse checkout해(`src/test/resources/contracts`) 같은 스키마로 검증한다. 폴더를 받지 못하면 CI가 실패해야 한다(건너뛰지 않음).
+- backend: `./gradlew build`(테스트)에서 이 폴더로 자기가 만드는 것(발행 이벤트, AI Worker 요청, REST 응답)과 받는 것(AI Worker 응답)을 검증한다. SSE data와 `report.generated` `COMPLETED`는 만들거나 받지 않으므로 예시가 스키마에 맞는지만 확인한다.
+- notification(`ai-interview-notification`): 받는 것(`report.generated`, `user.withdrawn`, 연락처 응답)과 만드는 것(SSE data, 공통 오류 응답)을 검증한다.
+- worker·notification·frontend: CI에서 backend `develop`의 이 폴더를 sparse checkout해(`src/test/resources/contracts`) 같은 스키마로 검증한다. 폴더를 받지 못하면 CI가 실패해야 한다(건너뛰지 않음).
 
 ## 구조
 
@@ -22,15 +23,15 @@ contracts/
 
 - **예시 → 스키마 규칙:** `<영역>/examples/<경로>/<이름>[--<분기>].json`의 스키마는 `<영역>/<경로>/<이름>.schema.json`이다. 예: `events/examples/report.generated--failed.json` → `events/report.generated.schema.json`, `rest/examples/interviews/get-session.response--analyzing.json` → `rest/interviews/get-session.response.schema.json`.
 - 모든 예시는 자기 스키마에 맞아야 하고, 모든 스키마에는 예시가 하나 이상 있어야 한다(backend `ContractExamplesTest`).
-- 각 스키마의 `x-source`에 기준으로 삼은 Confluence 절과 backend 클래스가 있다.
+- 각 스키마의 `x-source`에 기준으로 삼은 Confluence 절과 backend 클래스가 있다. SSE data 스키마의 `SseEmitterRegistry`·`NotificationDispatcher`와 `report.generated`의 `ReportGeneratedPayload`·`ReportGeneratedConsumer`는 backend에서 지웠다(AIS-96). 지금은 `ai-interview-notification`이 맡는다.
 - 스키마는 파일마다 독립적이다(`$ref`로 다른 파일을 참조하지 않는다). 검증기에 파일 하나만 읽히면 된다.
 
 | 파일 | 대상 | 방향 |
 | --- | --- | --- |
 | `events/answer.submitted.schema.json` | Kafka `answer.submitted` 값 | backend → worker |
 | `events/interview.completed.schema.json` | Kafka `interview.completed` 값 | backend → worker |
-| `events/report.generated.schema.json` | Kafka `report.generated` 값 | worker·backend(분석 타임아웃 `FAILED`) → backend |
-| `events/user.withdrawn.schema.json` | Kafka `user.withdrawn` 값 | backend → 알림 서비스(분리 전에는 소비자 없음) |
+| `events/report.generated.schema.json` | Kafka `report.generated` 값 | worker·backend(분석 타임아웃 `FAILED`) → notification |
+| `events/user.withdrawn.schema.json` | Kafka `user.withdrawn` 값 | backend → notification |
 | `ai-worker/questions-first.request/response` | `POST /ai/v1/questions/first` | backend → worker / worker → backend |
 | `ai-worker/questions-next.request/response` | `POST /ai/v1/questions/next` | backend → worker / worker → backend |
 | `ai-worker/error.response` | AI Worker 4xx·5xx 본문 | worker → backend (backend는 본문을 읽지 않음) |
@@ -44,9 +45,9 @@ contracts/
 | `rest/interviews/list-sessions.response` | `GET /api/v1/interviews/sessions` 200 | backend → frontend |
 | `rest/interviews/get-session.response` | `GET .../{sessionId}` 200 | backend → frontend |
 | `rest/interviews/get-report.response` | `GET .../{sessionId}/report` 200 | backend → frontend |
-| `rest/notifications/sse-*.data` | SSE `CONNECTED`·`REPORT_READY`·`REPORT_FAILED` data | backend → frontend |
-| `rest/common/error.response` | 모든 `/api/**` 오류 응답(`/internal/**`도 같은 형식) | backend → frontend |
-| `internal/users/contact.response` | `GET /internal/v1/users/{userId}/contact` 200 | backend → 알림 서비스 |
+| `rest/notifications/sse-*.data` | SSE `CONNECTED`·`REPORT_READY`·`REPORT_FAILED` data | notification → frontend |
+| `rest/common/error.response` | 모든 `/api/**` 오류 응답(`/internal/**`도 같은 형식) | backend·notification → frontend |
+| `internal/users/contact.response` | `GET /internal/v1/users/{userId}/contact` 200 | backend → notification |
 
 본문이 없는 응답(답변 제출 202, 로그아웃 204, 가입 인증 코드 발송·확인 204, 아이디 찾기 코드 요청 204, 비밀번호 재설정 요청·확인·완료 204, 비밀번호 변경 204, 회원 탈퇴 204)은 스키마가 없다. 헤더는 스키마로 검증하지 않는다. `429 EMAIL_VERIFICATION_TOO_FREQUENT`는 재발송까지 남은 초를 `Retry-After` 헤더(정수 초, CORS 노출)로 준다(3-2 문서 1-6).
 
@@ -64,6 +65,6 @@ contracts/
 
 1. Confluence 원본 문서(3-2·3-3)를 고친다.
 2. backend: 이 폴더의 스키마·예시와 코드를 함께 바꾸고 `./gradlew build`를 통과시킨 뒤 `develop`에 병합한다.
-3. 소비 레포(worker·frontend): 다음 CI부터 새 계약으로 검증되므로 그에 맞춰 코드·목 데이터를 고친다.
+3. 소비·제공 레포(worker·notification·frontend): 다음 CI부터 새 계약으로 검증되므로 그에 맞춰 코드·목 데이터를 고친다.
 
 호환되지 않는 변경(필드 삭제·이름 변경·타입 변경·enum 값 삭제)은 소비 레포 CI를 바로 깨뜨린다. 소비 레포를 먼저 양쪽 형식에 견디게 하거나, 같은 시점에 함께 병합한다.

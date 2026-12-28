@@ -38,7 +38,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -50,11 +49,8 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * 아이디 찾기, 비밀번호 재설정·변경 (설계 문서 3-2의 1-8). 메일은 커밋 후 비동기로 나가므로 발송기 대역을 시간 제한을 두고 확인한다.
- *
- * <p>메일 발송기 대역 때문에 컨텍스트를 따로 띄우므로 Consumer Group을 다르게 준다.
  */
 @IntegrationTest
-@TestPropertySource(properties = "app.notification.consumer-group=notification-sender-account-recovery-test")
 class AccountRecoveryIntegrationTest {
 
     private static final Pattern CODE = Pattern.compile("인증 코드: (\\d{6})");
