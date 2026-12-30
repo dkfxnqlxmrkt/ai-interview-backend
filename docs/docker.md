@@ -62,7 +62,7 @@ docker pull ghcr.io/dkfxnqlxmrkt/ai-interview-backend:develop
 
 ### 로컬 인프라와 함께: infra compose `app` 프로필 (기본)
 
-`ai-interview-infra`의 compose `app` 프로필이 이 레포를 빌드해(`build: ../ai-interview-backend` → `ai-interview-backend:local`) postgres·kafka와 같은 네트워크에서 띄운다(AIS-55). 비밀값은 infra `.env`를 `env_file`로 넣고, 컨테이너 안 주소(`DB_HOST=postgres`, `KAFKA_BOOTSTRAP_SERVERS=kafka:29092`, `AI_WORKER_BASE_URL=http://worker:8000`)와 `ACCOUNT_BASE_URL`·`CORS_ALLOWED_ORIGINS`는 compose가 넣는다.
+`ai-interview-infra`의 compose `app` 프로필이 이 레포를 빌드해(`build: ../ai-interview-backend` → `ai-interview-backend:local`) postgres·kafka와 같은 네트워크에서 띄운다(AIS-55). 필요한 값은 compose가 infra `.env`에서 골라 넣는다. DB는 면접 전용 일반 계정(`ai_interview_app`)으로 붙고, 컨테이너 안 주소(`DB_HOST=postgres`, `KAFKA_BOOTSTRAP_SERVERS=kafka:29092`, `AI_WORKER_BASE_URL=http://worker:8000`)와 `ACCOUNT_BASE_URL`·`CORS_ALLOWED_ORIGINS`는 compose가 넣는다.
 
 ```bash
 cd ../ai-interview-infra
@@ -70,13 +70,13 @@ docker compose --profile app up -d --build        # postgres·kafka + backend·w
 docker compose --profile app ps                   # backend가 healthy인지 확인
 docker compose --profile app logs -f backend
 
-curl localhost:<호스트 포트>/actuator/health            # {"groups":["liveness","readiness"],"status":"UP"}
-curl localhost:<호스트 포트>/actuator/health/liveness   # k8s livenessProbe
-curl localhost:<호스트 포트>/actuator/health/readiness  # k8s readinessProbe
+curl localhost:8083/actuator/health            # {"groups":["liveness","readiness"],"status":"UP"}
+curl localhost:8083/actuator/health/liveness   # k8s livenessProbe
+curl localhost:8083/actuator/health/readiness  # k8s readinessProbe
 ```
 
 - worker도 함께 뜬다. Ollama 없이 띄우려면 `LLM_PROVIDER=fake docker compose --profile app up -d`. 자세한 명령은 infra `CLAUDE.md`를 따른다.
-- 호스트 포트는 infra `docker-compose.yml`을 본다. 호스트에서 `bootRun`(8083)이 같은 포트를 쓰고 있으면 충돌로 뜨지 않는다. 둘 중 하나만 쓴다.
+- 호스트에서 `bootRun`이 8083을 쓰고 있으면 포트 충돌로 뜨지 않는다. 둘 중 하나만 쓴다.
 - compose healthcheck는 JRE 이미지에 curl·wget이 없어 `bash`의 `/dev/tcp`로 `/actuator/health/readiness`를 불러 `"status":"UP"`를 확인한다.
 
 ### 단독 `docker run`: compose 네트워크에 붙이기
@@ -88,6 +88,7 @@ docker run --rm --name ai-interview-backend-dev \
   --network ai-interview-infra_default -p 18080:8080 \
   --env-file ../ai-interview-infra/.env \
   -e DB_HOST=postgres \
+  -e DB_USER=ai_interview_app \
   -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 \
   -e AI_WORKER_BASE_URL=http://worker:8000 \
   -e ACCOUNT_BASE_URL=http://account:8080 \
@@ -97,8 +98,9 @@ docker run --rm --name ai-interview-backend-dev \
 curl localhost:18080/actuator/health
 ```
 
-- 호스트 포트는 compose 서비스·`bootRun`(8083)과 겹치지 않게 `-p 18080:8080`처럼 바꾼다. 컨테이너 이름도 compose의 `ai-interview-backend`와 다르게 준다.
+- 호스트 포트는 compose `backend`·`bootRun`(8083)과 겹치지 않게 `-p 18080:8080`처럼 바꾼다. 컨테이너 이름도 compose의 `ai-interview-backend`와 다르게 준다.
 - `AI_WORKER_BASE_URL`·`ACCOUNT_BASE_URL`은 compose `worker`·`account`가 떠 있을 때의 주소다. 기동·헬스 체크에는 둘 다 없어도 된다.
+- `.env`의 `DB_USER`는 관리자라 `DB_USER=ai_interview_app`으로 덮어쓴다. 이 계정의 비밀번호를 따로 정했으면(`INTERVIEW_DB_PASSWORD`) `DB_PASSWORD`도 그 값으로 넣는다.
 - Kafka 브로커는 `kafka:29092`(컨테이너용)를 쓴다. `localhost:9092`는 호스트용 리스너라 compose 네트워크 컨테이너에서는 브로커에 붙지 못한다.
 
 ### 호스트 프로세스로 실행
