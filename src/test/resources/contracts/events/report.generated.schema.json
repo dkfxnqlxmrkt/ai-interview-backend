@@ -5,7 +5,8 @@
   "description": "AI Worker·Core API(분석 타임아웃 FAILED) → Core API. 완료·실패 알림 발송 요청. 키 userId. COMPLETED면 reportId·totalScore가 값, FAILED면 둘 다 null.",
   "x-source": [
     "Confluence 3-3 문서 2장 2-3, 4-4, 6-1",
-    "backend ReportGeneratedPayload, ReportGeneratedConsumer, InterviewEventKafkaListener"
+    "ai-interview-worker 발행(COMPLETED·FAILED), backend InterviewEventKafkaListener(분석 타임아웃 FAILED)",
+    "ai-interview-notification ReportGeneratedEvent, EventParser"
   ],
   "type": "object",
   "required": [

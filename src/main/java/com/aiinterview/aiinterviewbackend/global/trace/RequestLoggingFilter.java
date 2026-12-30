@@ -14,9 +14,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /**
  * 요청마다 결과를 한 줄 남긴다. {@link TraceIdFilter} 바로 다음에 실행되어 로그에 traceId가 포함된다.
  *
- * <p>예: {@code GET /api/v1/users/me 200 12ms}
+ * <p>예: {@code GET /api/v1/interviews/sessions 200 12ms}
  *
- * <p>쿼리 문자열은 남기지 않는다. (OAuth2 콜백의 인가 코드 등 민감 값 노출 방지)
+ * <p>쿼리 문자열은 남기지 않는다. (민감 값 노출 방지)
  */
 @Slf4j
 @Component

@@ -5,7 +5,7 @@
   "description": "GET /api/v1/notifications/subscribe 연결 직후 event: CONNECTED, data: {}",
   "x-source": [
     "Confluence 3-2 문서 2-3",
-    "backend SseEmitterRegistry"
+    "ai-interview-notification SseEmitterRegistry"
   ],
   "type": "object",
   "maxProperties": 0

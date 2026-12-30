@@ -1,6 +1,6 @@
 # 컨테이너 이미지 빌드·실행
 
-`Dockerfile`(레포 루트)로 Core API 이미지를 만든다(AIS-44). k3s 배포(AIS-27)와 CI 이미지 빌드(`develop`은 AIS-73, 운영은 AIS-29)가 이 `Dockerfile`을 쓴다.
+`Dockerfile`(레포 루트)로 면접 서비스 이미지를 만든다(AIS-44). k3s 배포(AIS-27)와 CI 이미지 빌드(`develop`은 AIS-73, 운영은 AIS-29)가 이 `Dockerfile`을 쓴다.
 
 ## 구성
 
@@ -46,34 +46,23 @@ docker pull ghcr.io/dkfxnqlxmrkt/ai-interview-backend:develop
 | 키 | 필수 | 기본값 | 설명 |
 | --- | --- | --- | --- |
 | `DB_HOST` `DB_PORT` | | `localhost` `5432` | PostgreSQL 주소. compose 네트워크(`postgres`)·k3s에서는 넣어야 한다 |
-| `DB_NAME` `DB_USER` | | `ai_interview` | infra `.env`와 같은 키 |
+| `DB_NAME` `DB_USER` | | `ai_interview` | `DB_USER`는 면접 DB 테이블의 소유자여야 한다(Flyway가 테이블을 만들고 지운다). 관리자 권한은 필요 없지만, 그때는 `vector` 확장을 관리자가 미리 만들어 둬야 한다 |
 | `DB_PASSWORD` | ✓ | | |
 | `KAFKA_BOOTSTRAP_SERVERS` | ✓ | | 브로커 주소. compose 네트워크 컨테이너는 `kafka:29092`, 호스트 프로세스는 `localhost:9092` |
-| `JWT_PRIVATE_KEY` | ✓ | | Access Token 서명 개인키(RS256). RSA 2048비트 이상, PKCS#8 DER의 Base64 한 줄. 형식이 틀리면 기동하지 않는다 |
-| `JWT_ADDITIONAL_PUBLIC_KEYS` | | (빈 값) | 키 교체 때 함께 받는 공개키(새 키·이전 키). X.509 SubjectPublicKeyInfo DER의 Base64, 쉼표로 구분 |
-| `GOOGLE_CLIENT_ID` `GOOGLE_CLIENT_SECRET` | ✓ | | Google OAuth2 |
-| `OAUTH2_REDIRECT_URI` | ✓ | | 로그인 후 돌아갈 프론트엔드 주소 |
+| `ACCOUNT_BASE_URL` | ✓ | | 계정 서비스 주소. `/.well-known/jwks.json`에서 Access Token을 확인할 공개키를 받는다. 기동·헬스 체크에는 계정 서비스가 떠 있지 않아도 된다 |
 | `CORS_ALLOWED_ORIGINS` | ✓ | | 프론트엔드 Origin |
 | `AI_WORKER_BASE_URL` | ✓ | | AI Worker 주소. 기동·헬스 체크에는 Worker가 떠 있지 않아도 된다(질문 생성 요청 때만 호출) |
 | `JAVA_TOOL_OPTIONS` | | `-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError` | JVM 옵션. 바꾸면 기본값을 통째로 덮어쓴다. 확정 값은 AIS-27 |
 | `SERVER_PORT` | | `8080` | |
-| 메일(SMTP) | | `MAIL_HOST`=`localhost`, `MAIL_PORT`=`1025`, `MAIL_FROM`=`no-reply@ai-interview.localhost` | `MAIL_USERNAME` `MAIL_PASSWORD`(있을 때만 SMTP 인증). 가입·계정 찾기 인증 코드 메일에 쓴다. 리포트 완료 이메일은 `ai-interview-notification`이 보낸다 |
 
 - DB 주소는 `application.yml`의 `jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}`로 만든다. JDBC URL을 통째로 바꿔야 하면 `SPRING_DATASOURCE_URL`이 우선한다.
-- JWT 키는 아래 명령으로 만든다. OpenSSL 3.0의 `genpkey -outform DER`는 PKCS#1을 내므로 `pkcs8`을 거친다. 공개키는 `GET /.well-known/jwks.json`(인증 없음)으로 제공한다. 키 교체 순서는 설계 문서 3-2의 1-1을 따른다.
-
-```bash
-# JWT_PRIVATE_KEY
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 | openssl pkcs8 -topk8 -nocrypt -outform DER | base64 -w0
-# 개인키에서 JWT_ADDITIONAL_PUBLIC_KEYS에 넣을 공개키 뽑기
-printf %s "$JWT_PRIVATE_KEY" | base64 -d | openssl pkey -inform DER -pubout -outform DER | base64 -w0
-```
+- 공개키는 5분마다 새로 받고, 받지 못할 때만 마지막으로 받은 키를 1시간까지 더 쓴다. 바꾸려면 `APP_ACCOUNT_JWKSREFRESHINTERVAL`·`APP_ACCOUNT_JWKSOUTAGETOLERANCE`(예: `5m`, `1h`)를 넣는다. 키를 받지 못해 확인할 수 없으면 401이 아니라 500(`INTERNAL_ERROR`)으로 답한다.
 
 ## 실행
 
 ### 로컬 인프라와 함께: infra compose `app` 프로필 (기본)
 
-`ai-interview-infra`의 compose `app` 프로필이 이 레포를 빌드해(`build: ../ai-interview-backend` → `ai-interview-backend:local`) postgres·kafka와 같은 네트워크에서 띄운다(AIS-55). 비밀값은 infra `.env`를 `env_file`로 넣고, 컨테이너 안 주소(`DB_HOST=postgres`, `KAFKA_BOOTSTRAP_SERVERS=kafka:29092`, `AI_WORKER_BASE_URL=http://worker:8000`)와 `OAUTH2_REDIRECT_URI`·`CORS_ALLOWED_ORIGINS`(`http://localhost:5173` 기준)는 compose가 넣는다.
+`ai-interview-infra`의 compose `app` 프로필이 이 레포를 빌드해(`build: ../ai-interview-backend` → `ai-interview-backend:local`) postgres·kafka와 같은 네트워크에서 띄운다(AIS-55). 필요한 값은 compose가 infra `.env`에서 골라 넣는다. DB는 면접 전용 일반 계정(`ai_interview_app`)으로 붙고, 컨테이너 안 주소(`DB_HOST=postgres`, `KAFKA_BOOTSTRAP_SERVERS=kafka:29092`, `AI_WORKER_BASE_URL=http://worker:8000`)와 `ACCOUNT_BASE_URL`·`CORS_ALLOWED_ORIGINS`는 compose가 넣는다.
 
 ```bash
 cd ../ai-interview-infra
@@ -81,13 +70,13 @@ docker compose --profile app up -d --build        # postgres·kafka + backend·w
 docker compose --profile app ps                   # backend가 healthy인지 확인
 docker compose --profile app logs -f backend
 
-curl localhost:8080/actuator/health            # {"groups":["liveness","readiness"],"status":"UP"}
-curl localhost:8080/actuator/health/liveness   # k8s livenessProbe
-curl localhost:8080/actuator/health/readiness  # k8s readinessProbe
+curl localhost:8083/actuator/health            # {"groups":["liveness","readiness"],"status":"UP"}
+curl localhost:8083/actuator/health/liveness   # k8s livenessProbe
+curl localhost:8083/actuator/health/readiness  # k8s readinessProbe
 ```
 
 - worker도 함께 뜬다. Ollama 없이 띄우려면 `LLM_PROVIDER=fake docker compose --profile app up -d`. 자세한 명령은 infra `CLAUDE.md`를 따른다.
-- 호스트에서 `bootRun`이 8080을 쓰고 있으면 포트 충돌로 뜨지 않는다. 둘 중 하나만 쓴다.
+- 호스트에서 `bootRun`이 8083을 쓰고 있으면 포트 충돌로 뜨지 않는다. 둘 중 하나만 쓴다.
 - compose healthcheck는 JRE 이미지에 curl·wget이 없어 `bash`의 `/dev/tcp`로 `/actuator/health/readiness`를 불러 `"status":"UP"`를 확인한다.
 
 ### 단독 `docker run`: compose 네트워크에 붙이기
@@ -99,17 +88,19 @@ docker run --rm --name ai-interview-backend-dev \
   --network ai-interview-infra_default -p 18080:8080 \
   --env-file ../ai-interview-infra/.env \
   -e DB_HOST=postgres \
+  -e DB_USER=ai_interview_app \
   -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 \
   -e AI_WORKER_BASE_URL=http://worker:8000 \
-  -e OAUTH2_REDIRECT_URI=http://localhost:5173/oauth2/callback \
+  -e ACCOUNT_BASE_URL=http://account:8080 \
   -e CORS_ALLOWED_ORIGINS=http://localhost:5173 \
   ai-interview-backend:local
 
 curl localhost:18080/actuator/health
 ```
 
-- 호스트 포트는 compose `backend`(8080)·`bootRun`과 겹치지 않게 `-p 18080:8080`처럼 바꾼다. 컨테이너 이름도 compose의 `ai-interview-backend`와 다르게 준다.
-- `AI_WORKER_BASE_URL`은 compose `worker`가 떠 있을 때의 주소다. 기동·헬스 체크에는 Worker가 없어도 된다.
+- 호스트 포트는 compose `backend`·`bootRun`(8083)과 겹치지 않게 `-p 18080:8080`처럼 바꾼다. 컨테이너 이름도 compose의 `ai-interview-backend`와 다르게 준다.
+- `AI_WORKER_BASE_URL`·`ACCOUNT_BASE_URL`은 compose `worker`·`account`가 떠 있을 때의 주소다. 기동·헬스 체크에는 둘 다 없어도 된다.
+- `.env`의 `DB_USER`는 관리자라 `DB_USER=ai_interview_app`으로 덮어쓴다. 이 계정의 비밀번호를 따로 정했으면(`INTERVIEW_DB_PASSWORD`) `DB_PASSWORD`도 그 값으로 넣는다.
 - Kafka 브로커는 `kafka:29092`(컨테이너용)를 쓴다. `localhost:9092`는 호스트용 리스너라 compose 네트워크 컨테이너에서는 브로커에 붙지 못한다.
 
 ### 호스트 프로세스로 실행
@@ -130,3 +121,5 @@ curl localhost:18080/actuator/health
 | 첫 빌드 시간 | 약 1분 33초(베이스 이미지 받은 뒤, Gradle 캐시 없음) |
 | 기동 시간: `docker run` → `/actuator/health` UP | 5.8~8.0초(3회). 로그 `Started ... in 5.3 seconds` |
 | 기동 직후 메모리(`docker stats`, 기동 5초 뒤) | 제한 없음(호스트 15GiB): 약 456MiB / `--memory=768m`: 약 348MiB(최대 힙 576MiB) |
+
+계정 코드를 지운 뒤(AIS-101, 2026-12-30, `--memory=768m`, 임시 PostgreSQL·Kafka) 다시 잰 값: 이미지 636MB, 기동 7.5초, 기동 직후 메모리 약 363MiB, 요청을 처리한 뒤 약 380MiB.

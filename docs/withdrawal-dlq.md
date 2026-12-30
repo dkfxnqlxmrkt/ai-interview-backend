@@ -10,6 +10,7 @@
 | `user.withdrawn.retry` | `interview-withdrawal-retry` | 1초부터 두 배씩, 최대 1분 간격으로 다시 시도한다. 처음 실패한 때부터 24시간이 지나면 DLQ로 옮긴다 |
 | `user.withdrawn.dlq` | 없음 | 아래 절차로 처리한다 |
 
+- `user.withdrawn`은 계정 서비스(`ai-interview-account`)가 선언하고 발행한다. 나머지 두 토픽은 이 레포가 선언한다.
 - 간격과 제한 시간은 `application.yml`의 `app.interview.withdrawal-retry.max-interval`·`timeout`이다.
 - 세 토픽은 보관 기간이 무제한이라 처리할 때까지 지워지지 않는다. 처리한 소식도 남으므로, 어디까지 처리했는지는 `interview-withdrawal-dlq` 그룹의 offset으로 표시한다.
 - 같은 소식을 여러 번 처리해도 결과가 같다. 처리했는지 헷갈리면 다시 보내도 된다.
@@ -31,6 +32,7 @@ DLQ 메시지의 헤더:
 ```bash
 kf() { kubectl -n data exec -i kafka-0 -- "/opt/kafka/bin/$1" --bootstrap-server localhost:9092 "${@:2}"; }
 db() { kubectl -n data exec -i postgresql-0 -- psql -U ai_interview -d ai_interview -X -c "$1"; }
+account_db() { kubectl -n data exec -i postgresql-0 -- psql -U ai_interview -d ai_interview_account -X -c "$1"; }
 ```
 
 infra compose에서는 `kubectl -n data exec -i kafka-0 --`를 `docker exec -i ai-interview-kafka`로, `kubectl -n data exec -i postgresql-0 --`를 `docker exec -i ai-interview-postgres`로 바꾼다.
@@ -90,7 +92,7 @@ EVENT_ID='<X-Event-Id>'
 BODY='<본문 전체>'
 ```
 
-**소식이 틀렸으면** 올바른 소식을 새로 만든다. 회원 번호는 키에서 가져온다. 키도 믿을 수 없으면 `traceId`로 탈퇴 요청의 로그(`User withdrawn. userId=`)를 찾아 확인한다. 확인하지 못한 번호로는 보내지 않는다. **그 회원의 면접 기록이 지워지고 되돌릴 수 없다.**
+**소식이 틀렸으면** 올바른 소식을 새로 만든다. 회원 번호는 키에서 가져온다. 키도 믿을 수 없으면 `traceId`로 계정 서비스의 탈퇴 요청 로그(`kubectl -n app logs deploy/account`의 `User withdrawn. userId=`)를 찾아 확인한다. 확인하지 못한 번호로는 보내지 않는다. **그 회원의 면접 기록이 지워지고 되돌릴 수 없다.**
 
 ```bash
 USER_ID='<회원 번호>'
@@ -100,10 +102,10 @@ BODY=$(printf '{"eventId":"%s","traceId":"%s","eventType":"USER_WITHDRAWN","occu
   "$EVENT_ID" "$TRACE_ID" "$(TZ=Asia/Seoul date +%Y-%m-%dT%H:%M:%S.%3N%:z)" "$USER_ID")
 ```
 
-보내기 전에 정말 탈퇴한 회원인지 확인한다. 0이어야 한다.
+보내기 전에 정말 탈퇴한 회원인지 계정 서비스의 DB에서 확인한다. 0이어야 한다.
 
 ```bash
-db "SELECT count(*) FROM users WHERE idx = $USER_ID"
+account_db "SELECT count(*) FROM users WHERE idx = $USER_ID"
 ```
 
 두 경우 모두 아래 명령으로 보낸다. 본문은 한 줄이어야 한다.

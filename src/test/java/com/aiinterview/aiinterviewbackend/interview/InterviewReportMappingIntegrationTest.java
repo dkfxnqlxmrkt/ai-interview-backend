@@ -10,8 +10,8 @@ import com.aiinterview.aiinterviewbackend.interview.domain.InterviewReport;
 import com.aiinterview.aiinterviewbackend.interview.domain.InterviewReportRepository;
 import com.aiinterview.aiinterviewbackend.interview.domain.QuestionType;
 import com.aiinterview.aiinterviewbackend.support.IntegrationTest;
+import com.aiinterview.aiinterviewbackend.support.TestUsers;
 import java.math.BigDecimal;
-import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,13 +46,10 @@ class InterviewReportMappingIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        String email = "report_" + UUID.randomUUID() + "@example.com";
-        Long userId = jdbcTemplate.queryForObject(
-                "INSERT INTO users (name, email) VALUES ('테스터', ?) RETURNING idx", Long.class, email);
         sessionId = jdbcTemplate.queryForObject("""
                 INSERT INTO interview_sessions (user_idx, occupation, experience, status, finished_at, completed_at)
                 VALUES (?, 'ICT', 'EXPERIENCED', 'COMPLETED', NOW(), NOW()) RETURNING idx
-                """, Long.class, userId);
+                """, Long.class, TestUsers.newId());
     }
 
     @Test

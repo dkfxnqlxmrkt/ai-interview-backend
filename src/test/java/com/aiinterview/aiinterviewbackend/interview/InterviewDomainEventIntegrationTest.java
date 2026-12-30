@@ -82,7 +82,7 @@ class InterviewDomainEventIntegrationTest {
         WireMockConfiguration.server()
                 .stubFor(WireMock.post("/ai/v1/questions/first")
                         .willReturn(okJson("{\"questionType\": \"MAIN\", \"questionText\": \"첫 질문입니다.\"}")));
-        user = TestUsers.signupAndLogin(mockMvc, jsonMapper, jdbcTemplate);
+        user = TestUsers.login();
         String response = mockMvc.perform(post(SESSIONS)
                         .header(HttpHeaders.AUTHORIZATION, user.authorization())
                         .contentType(MediaType.APPLICATION_JSON)

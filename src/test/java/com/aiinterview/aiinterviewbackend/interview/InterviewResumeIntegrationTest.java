@@ -87,7 +87,7 @@ class InterviewResumeIntegrationTest {
                 .willReturn(okJson("{\"questionType\": \"MAIN\", \"questionText\": \"첫 질문입니다.\"}")));
         aiWorker.stubFor(WireMock.post(NEXT)
                 .willReturn(okJson("{\"questionType\": \"MAIN\", \"questionText\": \"다음 질문입니다.\"}")));
-        user = TestUsers.signupAndLogin(mockMvc, jsonMapper, jdbcTemplate);
+        user = TestUsers.login();
         String response = mockMvc.perform(post(SESSIONS)
                         .header(HttpHeaders.AUTHORIZATION, user.authorization())
                         .contentType(MediaType.APPLICATION_JSON)

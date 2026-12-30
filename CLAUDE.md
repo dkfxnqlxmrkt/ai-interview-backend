@@ -1,15 +1,14 @@
 # CLAUDE.md
 
-AI 면접 시스템의 Spring Boot 백엔드 레포지토리. 멀티레포 구성·의존 관계는 워크스페이스 `CLAUDE.md` 참고.
+AI 면접 시스템의 면접 서비스(Spring Boot) 레포지토리. 로그인·회원은 `ai-interview-account`가 맡고, 이 레포에는 계정 코드와 테이블이 없다(AIS-101). 멀티레포 구성·의존 관계는 워크스페이스 `CLAUDE.md` 참고.
 
 ## 기술 스택
 
 - Java 25, Spring Boot 4.2, Gradle 9 (Wrapper 사용)
 - Spring Web MVC, Data JPA, Validation, Actuator, Lombok, Jackson 3 (`tools.jackson.*`)
-- Spring Security 7: JWT Resource Server(RS256, 공개키는 `GET /.well-known/jwks.json`), OAuth2 Client(Google)
+- Spring Security 7: JWT Resource Server(RS256). 토큰은 계정 서비스가 발급하고, 공개키를 `${ACCOUNT_BASE_URL}/.well-known/jwks.json`에서 받아 확인한다
 - PostgreSQL + pgvector, Flyway 마이그레이션
-- Kafka(Spring Kafka): 도메인 이벤트를 커밋 후(AFTER_COMMIT) 발행(면접·분석 타임아웃). 탈퇴(`user.withdrawn`)만 아웃박스로 보내고, 면접 쪽이 소비해 면접 기록을 지운다
-- 이메일(Spring Mail): 가입·계정 찾기 인증 코드. 화면 알림(SSE)과 리포트 완료 메일은 `ai-interview-notification`이 맡는다
+- Kafka(Spring Kafka): 도메인 이벤트를 커밋 후(AFTER_COMMIT) 발행(면접·분석 타임아웃). 계정 서비스가 보내는 `user.withdrawn`을 소비해 탈퇴한 회원의 면접 기록을 지운다
 
 ## 검증 명령
 
@@ -25,9 +24,9 @@ AI 면접 시스템의 Spring Boot 백엔드 레포지토리. 멀티레포 구�
 
 - 테스트: Docker만 실행 중이면 된다. Testcontainers가 `pgvector/pgvector:pg17`·`apache/kafka:3.8.0` 컨테이너를 띄우고 Flyway 마이그레이션까지 적용한다.
   - 통합 테스트는 `@IntegrationTest`(`support` 패키지)를 붙인다. Testcontainers + MockMvc + `test` 프로필(`application-test.yml`)이 적용되고, 같은 설정의 테스트끼리 컨텍스트를 재사용한다.
-  - JWT 서명 키는 테스트 JVM마다 새로 만든다(`support/JwtTestKeys`). 테스트용 개인키를 커밋하지 않는다.
-  - 테스트 데이터는 공유 DB에 남으므로 아이디·이메일은 UUID로 매번 다르게 만든다.
-  - 테스트에서는 주기 작업(`app.scheduling.enabled=false`)과 Kafka Consumer(`spring.kafka.listener.auto-startup=false`)를 끈다. 탈퇴부터 면접 삭제까지 실제로 돌려야 하는 테스트만 `@WithdrawalPipelineTest`(`support` 패키지, 별도 컨텍스트)로 켠다. 분석 타임아웃 로직은 서비스를 직접 호출해 테스트하고, 등록 여부는 `ApplicationContextRunner` 테스트로 확인한다.
+  - 계정 서비스는 `support/AccountStub`(WireMock)이 대신한다. JWKS를 내려주고 `TestUsers.login()`이 토큰을 만든다. 서명 키는 테스트 JVM마다 새로 만들고 커밋하지 않는다.
+  - 테스트 데이터는 공유 DB에 남으므로 회원 번호는 `TestUsers`로 매번 다르게 만든다.
+  - 테스트에서는 주기 작업(`app.scheduling.enabled=false`)과 Kafka Consumer(`spring.kafka.listener.auto-startup=false`)를 끈다. 탈퇴 소식 수신부터 면접 삭제까지 실제로 돌려야 하는 테스트만 `@WithdrawalPipelineTest`(`support` 패키지, 별도 컨텍스트)로 켠다. 분석 타임아웃 로직은 서비스를 직접 호출해 테스트하고, 등록 여부는 `ApplicationContextRunner` 테스트로 확인한다.
   - Kafka 토픽은 테스트끼리 공유하므로 메시지 키(테스트가 만든 sessionId·userId)로 걸러서 본다. (`support/KafkaTestRecords`)
 
 ### CI (GitHub Actions)
@@ -43,11 +42,12 @@ AI 면접 시스템의 Spring Boot 백엔드 레포지토리. 멀티레포 구�
 ./gradlew bootRun --args='--spring.profiles.active=local'
 ```
 
-- `local` 프로필 + `localhost:5432` PostgreSQL, `localhost:9092` Kafka(`ai-interview-infra`의 docker compose) 필요. DB 주소는 `application.yml`이 `DB_HOST`(기본 `localhost`)·`DB_PORT`(기본 `5432`)·`DB_NAME`·`DB_USER`로 만들고, Kafka 주소는 `application-local.yml`에 있다.
-  - 비밀값은 `../ai-interview-infra/.env` 하나만 채우면 된다(키 목록은 infra `.env.example`, 필수: `DB_NAME`·`DB_USER`(기본 `ai_interview`), `DB_PASSWORD`, `JWT_PRIVATE_KEY`(RSA 2048비트 이상 PKCS#8 DER의 Base64 한 줄, 만드는 명령은 `docs/docker.md`), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`). `local` 프로필만 `spring.config.import: optional:file:../ai-interview-infra/.env[.properties]`로 읽고, 파일이 없으면 무시한다.
+- `local` 프로필 + `localhost:5432` PostgreSQL, `localhost:9092` Kafka(`ai-interview-infra`의 docker compose) 필요. DB 주소는 `application.yml`이 `DB_HOST`(기본 `localhost`)·`DB_PORT`(기본 `5432`)·`DB_NAME`으로 만들고, Kafka 주소는 `application-local.yml`에 있다.
+  - 포트는 8083이다(`local` 프로필). 계정 서비스가 8080을 쓴다. 토큰을 확인하려면 계정 서비스가 `ACCOUNT_BASE_URL`(기본 `http://localhost:8080`)에 떠 있어야 한다. 없어도 앱은 뜬다.
+  - 비밀값은 `../ai-interview-infra/.env` 하나만 채우면 된다(키 목록은 infra `.env.example`, 필수: `DB_PASSWORD`). `local` 프로필만 `spring.config.import: optional:file:../ai-interview-infra/.env[.properties]`로 읽고, 파일이 없으면 무시한다.
+  - DB 계정은 면접 전용이다. `INTERVIEW_DB_USER`(기본 `ai_interview_app`)·`INTERVIEW_DB_PASSWORD`(없으면 `DB_PASSWORD`)로 읽는다. `.env`의 `DB_USER`는 PostgreSQL 관리자라 쓰지 않는다. 이 계정은 면접 DB 테이블의 소유자여야 하고(Flyway), `vector` 확장은 관리자가 미리 만들어 둬야 한다.
   - 같은 키의 OS 환경변수가 있으면 환경변수가 `.env`보다 우선한다(Spring 외부 설정 우선순위: 환경변수 > config 파일·import). `.env`는 properties 형식으로 읽으므로 값을 따옴표로 감싸지 않는다.
-  - `local` 외 프로필은 `OAUTH2_REDIRECT_URI`, `CORS_ALLOWED_ORIGINS`, `AI_WORKER_BASE_URL`, `KAFKA_BOOTSTRAP_SERVERS`도 필요하고, 로그가 JSON(설계 문서 4-2 형식)으로 출력된다.
-  - 메일(SMTP): `MAIL_HOST`(기본 `localhost`), `MAIL_PORT`(기본 `1025`, 로컬 Mailpit), `MAIL_USERNAME`·`MAIL_PASSWORD`(있을 때만 SMTP 인증), `MAIL_FROM`(기본 `no-reply@ai-interview.localhost`). 가입 인증 코드 메일은 항상 보내므로 SMTP가 없으면 일반 가입이 `503 EMAIL_SEND_FAILED`다. 로컬은 infra compose의 Mailpit(웹 `http://localhost:8025`)에서 받은 메일을 본다.
+  - `local` 외 프로필은 `ACCOUNT_BASE_URL`, `CORS_ALLOWED_ORIGINS`, `AI_WORKER_BASE_URL`, `KAFKA_BOOTSTRAP_SERVERS`도 필요하고, 로그가 JSON(설계 문서 4-2 형식)으로 출력된다.
 
 ## 컨테이너 이미지
 
@@ -65,9 +65,9 @@ docker build -t ai-interview-backend:local .
 - DB 마이그레이션: `src/main/resources/db/migration/V{n}__{설명}.sql`
 - 기능별 패키지: `{feature}/api`(컨트롤러·요청/응답), `{feature}/application`(서비스), `{feature}/domain`(엔티티·리포지토리)
   - `global/error`: `ErrorCode` + `BusinessException`을 던지면 `GlobalExceptionHandler`가 공통 에러 응답으로 변환
-  - `global/trace`: `X-Trace-Id` → MDC `traceId`, `global/security`: Security·CORS 설정
-  - `global/kafka`: 토픽 선언(`KafkaTopics`), 공통 본문·헤더를 붙여 발행하는 `KafkaEventPublisher`, 브로커 확인까지 기다리는 `KafkaAckSender`. 토픽 9개(원본 4 + `.dlq` 4 + `user.withdrawn.retry`)는 소비하는 서비스가 달라도 모두 이 레포가 선언한다
-  - `global/config`: 스케줄링(`app.scheduling.enabled`), `@Async`(MDC 전달)
+  - `global/trace`: `X-Trace-Id` → MDC `traceId`, `global/security`: Security·CORS 설정, 계정 서비스 공개키로 토큰 확인(`JwtDecoderConfig`. 5분마다 새로 받고, 받지 못할 때만 마지막 키를 1시간까지 더 쓴다. `app.account.*`)
+  - `global/kafka`: 토픽 선언(`KafkaTopics`), 공통 본문·헤더를 붙여 발행하는 `KafkaEventPublisher`, 브로커 확인까지 기다리는 `KafkaAckSender`. 토픽 8개(원본 3 + `.dlq` 4 + `user.withdrawn.retry`)를 이 레포가 선언한다. `user.withdrawn`은 계정 서비스가 선언한다
+  - `global/config`: 스케줄링(`app.scheduling.enabled`)
 
 ## 개발 규칙
 
@@ -80,13 +80,13 @@ docker build -t ai-interview-backend:local .
 - Kafka 발행은 도메인 이벤트(`publishEvent`) → `@TransactionalEventListener(AFTER_COMMIT)` → `KafkaEventPublisher` 순서로 한다. 도메인 이벤트는 `@Transactional` 메서드 안에서 발행해야 리스너가 실행된다.
 - `KafkaTemplate.send().get()`으로 기다리지 않고, 발행 실패는 예외 대신 `ERROR` 로그로만 남긴다. (커밋 후 예외를 던지면 API가 500으로 응답한다)
 - 메시지 형식(본문·헤더·키)은 설계 문서 3-3 2장을 따른다.
-- 예외는 `user.withdrawn`이다. 빠지면 탈퇴한 회원의 면접 기록이 남으므로 회원 삭제와 같은 트랜잭션에서 `user_withdrawn_outbox`에 저장하고(`WithdrawalOutbox`), 1초 주기 작업이 브로커 확인을 받은 행만 지운다.
+- `user.withdrawn`은 계정 서비스가 선언·발행한다. 토픽이 아직 없어도 앱은 뜨고, 생기면 처음부터 읽는다. 처리에 실패한 메시지를 같은 파티션 번호로 옮기므로 파티션 수(3)가 계정 서비스와 같아야 한다.
 - Consumer는 `interview`의 `UserWithdrawnConsumer` 하나다(그룹 `interview-withdrawal`, `interview-withdrawal-retry`). 실패하면 `user.withdrawn.retry` → `user.withdrawn.dlq`로 옮긴다. DLQ 수동 처리는 `docs/withdrawal-dlq.md`.
-- 계정 쪽(`user`·`auth`)과 `interview`는 서로의 클래스를 참조하지 않는다. 탈퇴를 잇는 것은 Kafka뿐이고 `interview_sessions.user_idx`에는 외래 키가 없다. 면접 시작은 `users` 대신 `withdrawn_users`를 본다.
+- 회원 정보는 이 DB에 없다. `interview_sessions.user_idx`는 토큰의 `sub`(회원 번호)이고 외래 키가 없다. 면접 시작은 `withdrawn_users`로 탈퇴한 회원을 막는다(`404 USER_NOT_FOUND`). 계정 서비스에 회원을 물어보지 않는다.
 - DB의 `processed_events` 테이블은 AI Worker가 멱등성 기록에 쓰므로 지우지 않는다.
 
 ### 레포 간 계약
-- `src/test/resources/contracts/`(JSON Schema + 예시, 구조는 그 폴더 `README.md`)가 backend·worker·notification·frontend 계약의 기계 검증용 원본이다. worker·notification·frontend CI가 `develop`에서 이 폴더를 받아 검증한다.
+- `src/test/resources/contracts/`(JSON Schema + 예시, 구조는 그 폴더 `README.md`)가 backend·account·worker·notification·frontend 계약의 기계 검증용 원본이다. account·worker·notification·frontend CI가 `develop`에서 이 폴더를 받아 검증한다.
 - REST 응답·Kafka 이벤트·AI Worker 요청 형식을 바꾸면 같은 PR에서 스키마·예시를 함께 바꾼다(원본 Confluence 문서 → backend → 소비 레포 순서). 계약 테스트는 `contract` 패키지, 검증 헬퍼는 `support/Contracts`.
 
 ### 보안
@@ -111,7 +111,7 @@ Claude Code 작업 시 추가 사항:
 
 - 스테이징 제외: `.env*`(`.env.example` 제외), `application-secret*.yml`, `build/`, `.gradle/`
 - 같은 커밋에 둘 것: Flyway 마이그레이션(`V{n}__*.sql`)과 그것을 쓰는 엔티티 변경. `ddl-auto: validate`라 따로 두면 중간 커밋에서 애플리케이션·테스트가 뜨지 않는다.
-- scope: 기능 패키지명(`auth`, `admin`, `user`, `interview`) 또는 영역(`db`, `kafka`, `claude`, `config`)
+- scope: 기능 패키지명(`interview`, `aiworker`) 또는 영역(`db`, `kafka`, `claude`, `config`)
 
 ## PR 확인 사항
 
