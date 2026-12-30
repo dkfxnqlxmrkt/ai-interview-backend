@@ -5,7 +5,7 @@
   "description": "event: REPORT_FAILED, id: 원본 report.generated eventId",
   "x-source": [
     "Confluence 3-2 문서 2-3",
-    "backend NotificationDispatcher.ReportFailedData"
+    "ai-interview-notification BroadcastConsumer.ReportFailedData"
   ],
   "type": "object",
   "required": [

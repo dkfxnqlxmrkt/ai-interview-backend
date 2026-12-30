@@ -5,7 +5,7 @@
   "description": "event: REPORT_READY, id: 원본 report.generated eventId",
   "x-source": [
     "Confluence 3-2 문서 2-3",
-    "backend NotificationDispatcher.ReportReadyData"
+    "ai-interview-notification BroadcastConsumer.ReportReadyData"
   ],
   "type": "object",
   "required": [

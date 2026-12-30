@@ -5,7 +5,7 @@
   "description": "GET · PATCH /api/v1/users/me",
   "x-source": [
     "Confluence 3-2 문서 1-5, 1-8",
-    "backend UserController.UserResponse, UserProfile"
+    "ai-interview-account UserController.UserResponse, UserProfile"
   ],
   "type": "object",
   "required": [

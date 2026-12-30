@@ -5,7 +5,7 @@
   "description": "POST /api/v1/auth/login · /api/v1/auth/refresh · /api/v1/auth/oauth2/token · /api/v1/auth/oauth2/link. Refresh Token은 본문에 없고 Set-Cookie ais_refresh_token으로만 준다(AIS-86)",
   "x-source": [
     "Confluence 3-2 문서 1-1",
-    "backend TokenResponse"
+    "ai-interview-account TokenResponse"
   ],
   "type": "object",
   "required": [
