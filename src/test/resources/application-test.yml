@@ -1,5 +1,9 @@
 # 통합 테스트 전용 설정 (@ActiveProfiles("test")). datasource는 Testcontainers가 주입한다.
 spring:
+  kafka:
+    listener:
+      # Consumer(user.withdrawn)를 켜지 않는다. 필요한 테스트는 @WithdrawalPipelineTest로 켠다.
+      auto-startup: false
   security:
     oauth2:
       client:

@@ -19,8 +19,27 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
+  task:
+    scheduling:
+      pool:
+        # 주기 작업 수(분석 타임아웃, 만료 토큰 정리, 탈퇴 소식 발행)만큼 둔다. 1이면 Kafka가 멈춰 발행이 기다리는 동안 다른 작업도 막힌다.
+        size: 3
+
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+    admin:
+      # 이미 있는 토픽의 설정도 KafkaTopicConfig에 적은 값(user.withdrawn 계열의 보관 기간)으로 맞춘다. 적지 않은 설정은 그대로 둔다.
+      modify-topic-configs: true
+    consumer:
+      # 그룹이 처음 붙을 때 지난 탈퇴 소식부터 읽는다. latest면 첫 배포 때 소식이 빠질 수 있다.
+      auto-offset-reset: earliest
+      # 한 건씩 가져온다. 한 번의 poll에 처리와 재시도 대기가 최대 한 번이라 max.poll.interval.ms(5분)를 넘지 않는다.
+      max-poll-records: 1
+      properties:
+        # 토픽은 KafkaTopicConfig가 선언한다. 브로커 기본 파티션 수로 먼저 만들지 않게 한다.
+        allow.auto.create.topics: false
+        # 0(기본값)이면 Kafka 주소를 풀지 못할 때 리스너 시작이 실패해 앱이 죽는다. 그 대신 이 시간 동안 다시 시도한다(약 1년).
+        bootstrap.resolve.timeout.ms: 31536000000
     producer:
       # 값은 KafkaEventPublisher가 만든 JSON 문자열이다. Spring 타입 헤더(__TypeId__)를 붙이지 않는다 (설계 문서 3-3의 2장).
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
@@ -113,9 +132,14 @@ app:
     # ANALYZING 상태로 finished_at부터 이 시간이 지나면 FAILED로 바꾸고 report.generated(FAILED)를 발행한다 (설계 문서 3-3의 4-4).
     analysis-timeout: 10m
     analysis-timeout-check-interval: 1m
+    # user.withdrawn.retry 재시도 (설계 문서 3-3의 3장). 간격은 1초부터 두 배씩 max-interval(3분 이하)까지 늘고,
+    # 처음 실패한 때부터 timeout이 지나면 user.withdrawn.dlq로 보낸다.
+    withdrawal-retry:
+      max-interval: 1m
+      timeout: 24h
   kafka:
     topic:
-      # NewTopic 빈으로 선언하는 토픽 8개(원본 4 + .dlq 4)에 공통 적용. 단일 브로커이므로 복제 1
+      # NewTopic 빈으로 선언하는 토픽 9개(원본 4 + .dlq 4 + user.withdrawn.retry)에 공통 적용. 단일 브로커이므로 복제 1
       partitions: 3
       replicas: 1
   ai-worker:

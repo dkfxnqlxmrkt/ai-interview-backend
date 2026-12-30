@@ -2,10 +2,6 @@ package com.aiinterview.aiinterviewbackend.global.kafka;
 
 import com.aiinterview.aiinterviewbackend.global.trace.TraceIdFilter;
 import java.nio.charset.StandardCharsets;
-import java.time.OffsetDateTime;
-import java.time.ZoneId;
-import java.time.temporal.ChronoUnit;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.producer.ProducerRecord;
@@ -20,7 +16,7 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>AFTER_COMMIT 리스너에서 호출하므로 <b>예외를 던지지 않는다</b>. 던지면 DB는 이미 커밋됐는데 API가 500으로 응답한다. 발행 결과를
  * 기다리지 않고({@code send().get()} 금지), 실패는 {@code ERROR} 로그로만 남긴다. 유실된 이벤트는 설계 문서 3-3의 3장 복구 정책으로
- * 처리한다(Outbox 미적용).
+ * 처리한다. 유실되면 안 되는 {@code user.withdrawn}은 아웃박스와 {@link KafkaAckSender}를 쓴다.
  */
 @Slf4j
 @Component
@@ -31,7 +27,6 @@ public class KafkaEventPublisher {
     public static final String EVENT_ID_HEADER = "X-Event-Id";
     public static final String RETRY_COUNT_HEADER = "X-Retry-Count";
 
-    private static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
     private static final String EVENT_ID_MDC_KEY = "eventId";
 
     private final KafkaTemplate<String, String> kafkaTemplate;
@@ -42,34 +37,32 @@ public class KafkaEventPublisher {
      * @param payload 본문 {@code payload}로 들어갈 객체
      */
     public void publish(String topic, String key, String eventType, Object payload) {
-        String eventId = UUID.randomUUID().toString();
-        String traceId = currentTraceId();
+        EventEnvelope<Object> envelope = EventEnvelope.now(eventType, payload);
+        String eventId = envelope.eventId();
+        String traceId = envelope.traceId();
         try {
-            EventEnvelope<Object> envelope = new EventEnvelope<>(
-                    eventId, traceId, eventType, OffsetDateTime.now(ZONE).truncatedTo(ChronoUnit.MILLIS), payload);
-            ProducerRecord<String, String> record =
-                    new ProducerRecord<>(topic, key, jsonMapper.writeValueAsString(envelope));
-            addHeaders(record.headers(), traceId, eventId);
-            kafkaTemplate.send(record).whenComplete((result, ex) -> {
-                if (ex != null) {
-                    logFailure(topic, key, eventId, traceId, ex);
-                }
-            });
+            kafkaTemplate
+                    .send(record(topic, key, jsonMapper.writeValueAsString(envelope), traceId, eventId))
+                    .whenComplete((result, ex) -> {
+                        if (ex != null) {
+                            logFailure(topic, key, eventId, traceId, ex);
+                        }
+                    });
         } catch (RuntimeException ex) {
             // 직렬화 실패, 메타데이터 조회 시간 초과(max.block.ms) 등 send()가 바로 던지는 예외
             logFailure(topic, key, eventId, traceId, ex);
         }
     }
 
-    private static void addHeaders(Headers headers, String traceId, String eventId) {
+    /** 공통 헤더를 붙인 메시지. {@code traceId}·{@code eventId}는 {@code body}에 있는 값과 같아야 한다. */
+    public static ProducerRecord<String, String> record(
+            String topic, String key, String body, String traceId, String eventId) {
+        ProducerRecord<String, String> record = new ProducerRecord<>(topic, key, body);
+        Headers headers = record.headers();
         headers.add(TRACE_ID_HEADER, traceId.getBytes(StandardCharsets.UTF_8));
         headers.add(EVENT_ID_HEADER, eventId.getBytes(StandardCharsets.UTF_8));
         headers.add(RETRY_COUNT_HEADER, "0".getBytes(StandardCharsets.UTF_8));
-    }
-
-    private static String currentTraceId() {
-        String traceId = MDC.get(TraceIdFilter.MDC_KEY);
-        return traceId != null ? traceId : TraceIdFilter.newTraceId();
+        return record;
     }
 
     /**

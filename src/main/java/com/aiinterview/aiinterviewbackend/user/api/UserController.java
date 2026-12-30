@@ -61,7 +61,7 @@ public class UserController {
         cookies.clear(response);
     }
 
-    /** 회원 탈퇴. 계정과 면접 기록을 바로 모두 지운다. (Confluence 3-2 문서 1-9) */
+    /** 회원 탈퇴. 계정은 바로 지우고, 면접 기록은 Kafka {@code user.withdrawn}으로 이어서 지운다. (Confluence 3-2 문서 1-9) */
     @PostMapping("/withdrawal")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void withdraw(

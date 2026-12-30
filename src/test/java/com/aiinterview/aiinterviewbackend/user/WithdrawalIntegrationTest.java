@@ -3,6 +3,7 @@ package com.aiinterview.aiinterviewbackend.user;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
@@ -13,14 +14,15 @@ import com.aiinterview.aiinterviewbackend.auth.api.RefreshTokenCookies;
 import com.aiinterview.aiinterviewbackend.auth.application.AuthService;
 import com.aiinterview.aiinterviewbackend.auth.application.TokenService;
 import com.aiinterview.aiinterviewbackend.support.Contracts;
-import com.aiinterview.aiinterviewbackend.support.IntegrationTest;
 import com.aiinterview.aiinterviewbackend.support.KafkaTestRecords;
 import com.aiinterview.aiinterviewbackend.support.RefreshCookies;
 import com.aiinterview.aiinterviewbackend.support.TestUsers;
 import com.aiinterview.aiinterviewbackend.support.WireMockConfiguration;
+import com.aiinterview.aiinterviewbackend.support.WithdrawalPipelineTest;
 import com.aiinterview.aiinterviewbackend.user.domain.UserRepository;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import jakarta.servlet.http.Cookie;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -40,8 +42,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** 회원 탈퇴 (설계 문서 3-2의 1-9, 삭제 범위는 3-1의 11장). */
-@IntegrationTest
+/** 회원 탈퇴 (설계 문서 3-2의 1-9, 삭제 범위는 3-1의 11장). 면접 기록은 Kafka를 거쳐 조금 뒤에 지워진다. */
+@WithdrawalPipelineTest
 class WithdrawalIntegrationTest {
 
     private static final String WITHDRAWAL = "/api/v1/users/me/withdrawal";
@@ -102,8 +104,12 @@ class WithdrawalIntegrationTest {
                 .andExpect(cookie().maxAge(RefreshTokenCookies.NAME, 0))
                 .andExpect(cookie().path(RefreshTokenCookies.NAME, "/api/v1/auth"));
 
-        assertThat(rowCounts(leaver))
-                .allSatisfy((table, count) -> assertThat(count).as(table).isZero());
+        assertThat(rowCounts(leaver)).allSatisfy((table, count) -> {
+            if (!table.startsWith("interview_")) {
+                assertThat(count).as(table).isZero();
+            }
+        });
+        awaitAllDeleted(leaver);
         assertThat(rowCounts(other)).isEqualTo(otherBefore);
 
         Account again = signup(leaver.loginId());
@@ -115,6 +121,7 @@ class WithdrawalIntegrationTest {
     void 탈퇴한_뒤에는_남은_토큰으로_아무것도_만들_수_없다() throws Exception {
         Account account = signupWithData();
         withdraw(account.authorization(), Map.of("currentPassword", PASSWORD)).andExpect(status().isNoContent());
+        awaitAllDeleted(account);
 
         withdraw(account.authorization(), Map.of("currentPassword", PASSWORD))
                 .andExpect(status().isNotFound())
@@ -144,6 +151,7 @@ class WithdrawalIntegrationTest {
             tx.setRollbackOnly();
         });
         assertThat(userRepository.existsById(account.id())).isTrue();
+        assertThat(pendingEvents(account)).isZero();
 
         // 이어서 커밋한 건만 발행돼야 한다.
         withdraw(account.authorization(), Map.of("currentPassword", PASSWORD)).andExpect(status().isNoContent());
@@ -157,6 +165,8 @@ class WithdrawalIntegrationTest {
         assertThat(body.get("payload").get("userId").asLong()).isEqualTo(account.id());
         assertThat(KafkaTestRecords.header(record, "X-Event-Id"))
                 .isEqualTo(body.get("eventId").asString());
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(pendingEvents(account)).isZero());
     }
 
     @Test
@@ -290,13 +300,15 @@ class WithdrawalIntegrationTest {
 
     /**
      * 사용자를 가리키는 컬럼({@code user_idx}·{@code session_idx}·{@code email})이 있는 모든 테이블의 이 계정 행 수. 테이블을 DB에서
-     * 찾으므로, 나중에 추가한 테이블이 탈퇴 때 지워지지 않거나 이 테스트의 데이터에 빠져 있으면 실패한다.
+     * 찾으므로, 나중에 추가한 테이블이 탈퇴 때 지워지지 않거나 이 테스트의 데이터에 빠져 있으면 실패한다. 탈퇴할 때 생기는 행(아웃박스, 탈퇴 번호)은
+     * 뺀다.
      */
     private Map<String, Integer> rowCounts(Account account) {
         Map<String, Integer> counts = new TreeMap<>();
         jdbcTemplate.query(
                 "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'public'"
-                        + " AND column_name IN ('user_idx', 'session_idx', 'email')",
+                        + " AND column_name IN ('user_idx', 'session_idx', 'email')"
+                        + " AND table_name NOT IN ('user_withdrawn_outbox', 'withdrawn_users')",
                 rs -> {
                     String table = rs.getString(1);
                     String column = rs.getString(2);
@@ -313,6 +325,18 @@ class WithdrawalIntegrationTest {
                                     value));
                 });
         return counts;
+    }
+
+    private void awaitAllDeleted(Account account) {
+        await().atMost(Duration.ofSeconds(30))
+                .untilAsserted(() -> assertThat(rowCounts(account))
+                        .allSatisfy(
+                                (table, count) -> assertThat(count).as(table).isZero()));
+    }
+
+    private int pendingEvents(Account account) {
+        return jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM user_withdrawn_outbox WHERE user_idx = ?", Integer.class, account.id());
     }
 
     private ResultActions withdraw(String authorization, Map<String, String> body) throws Exception {

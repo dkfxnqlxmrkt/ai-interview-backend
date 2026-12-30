@@ -8,7 +8,7 @@ AI 면접 시스템의 Spring Boot 백엔드 레포지토리. 멀티레포 구�
 - Spring Web MVC, Data JPA, Validation, Actuator, Lombok, Jackson 3 (`tools.jackson.*`)
 - Spring Security 7: JWT Resource Server(RS256, 공개키는 `GET /.well-known/jwks.json`), OAuth2 Client(Google)
 - PostgreSQL + pgvector, Flyway 마이그레이션
-- Kafka(Spring Kafka): 도메인 이벤트를 커밋 후(AFTER_COMMIT) 발행(면접·탈퇴·분석 타임아웃). 소비하는 토픽은 없다
+- Kafka(Spring Kafka): 도메인 이벤트를 커밋 후(AFTER_COMMIT) 발행(면접·분석 타임아웃). 탈퇴(`user.withdrawn`)만 아웃박스로 보내고, 면접 쪽이 소비해 면접 기록을 지운다
 - 이메일(Spring Mail): 가입·계정 찾기 인증 코드. 화면 알림(SSE)과 리포트 완료 메일은 `ai-interview-notification`이 맡는다
 
 ## 검증 명령
@@ -27,7 +27,7 @@ AI 면접 시스템의 Spring Boot 백엔드 레포지토리. 멀티레포 구�
   - 통합 테스트는 `@IntegrationTest`(`support` 패키지)를 붙인다. Testcontainers + MockMvc + `test` 프로필(`application-test.yml`)이 적용되고, 같은 설정의 테스트끼리 컨텍스트를 재사용한다.
   - JWT 서명 키는 테스트 JVM마다 새로 만든다(`support/JwtTestKeys`). 테스트용 개인키를 커밋하지 않는다.
   - 테스트 데이터는 공유 DB에 남으므로 아이디·이메일은 UUID로 매번 다르게 만든다.
-  - 테스트에서는 주기 작업(`app.scheduling.enabled=false`)을 끈다. 분석 타임아웃 로직은 서비스를 직접 호출해 테스트하고, 등록 여부는 `ApplicationContextRunner` 테스트로 확인한다.
+  - 테스트에서는 주기 작업(`app.scheduling.enabled=false`)과 Kafka Consumer(`spring.kafka.listener.auto-startup=false`)를 끈다. 탈퇴부터 면접 삭제까지 실제로 돌려야 하는 테스트만 `@WithdrawalPipelineTest`(`support` 패키지, 별도 컨텍스트)로 켠다. 분석 타임아웃 로직은 서비스를 직접 호출해 테스트하고, 등록 여부는 `ApplicationContextRunner` 테스트로 확인한다.
   - Kafka 토픽은 테스트끼리 공유하므로 메시지 키(테스트가 만든 sessionId·userId)로 걸러서 본다. (`support/KafkaTestRecords`)
 
 ### CI (GitHub Actions)
@@ -66,7 +66,7 @@ docker build -t ai-interview-backend:local .
 - 기능별 패키지: `{feature}/api`(컨트롤러·요청/응답), `{feature}/application`(서비스), `{feature}/domain`(엔티티·리포지토리)
   - `global/error`: `ErrorCode` + `BusinessException`을 던지면 `GlobalExceptionHandler`가 공통 에러 응답으로 변환
   - `global/trace`: `X-Trace-Id` → MDC `traceId`, `global/security`: Security·CORS 설정
-  - `global/kafka`: 토픽 선언(`KafkaTopics`), 공통 본문·헤더를 붙여 발행하는 `KafkaEventPublisher`. 토픽 8개(원본 4 + `.dlq` 4)는 소비하는 서비스가 달라도 모두 이 레포가 선언한다
+  - `global/kafka`: 토픽 선언(`KafkaTopics`), 공통 본문·헤더를 붙여 발행하는 `KafkaEventPublisher`, 브로커 확인까지 기다리는 `KafkaAckSender`. 토픽 9개(원본 4 + `.dlq` 4 + `user.withdrawn.retry`)는 소비하는 서비스가 달라도 모두 이 레포가 선언한다
   - `global/config`: 스케줄링(`app.scheduling.enabled`), `@Async`(MDC 전달)
 
 ## 개발 규칙
@@ -80,7 +80,10 @@ docker build -t ai-interview-backend:local .
 - Kafka 발행은 도메인 이벤트(`publishEvent`) → `@TransactionalEventListener(AFTER_COMMIT)` → `KafkaEventPublisher` 순서로 한다. 도메인 이벤트는 `@Transactional` 메서드 안에서 발행해야 리스너가 실행된다.
 - `KafkaTemplate.send().get()`으로 기다리지 않고, 발행 실패는 예외 대신 `ERROR` 로그로만 남긴다. (커밋 후 예외를 던지면 API가 500으로 응답한다)
 - 메시지 형식(본문·헤더·키)은 설계 문서 3-3 2장을 따른다.
-- 이 레포에는 Consumer가 없다. DB의 `processed_events` 테이블은 AI Worker가 멱등성 기록에 쓰므로 지우지 않는다.
+- 예외는 `user.withdrawn`이다. 빠지면 탈퇴한 회원의 면접 기록이 남으므로 회원 삭제와 같은 트랜잭션에서 `user_withdrawn_outbox`에 저장하고(`WithdrawalOutbox`), 1초 주기 작업이 브로커 확인을 받은 행만 지운다.
+- Consumer는 `interview`의 `UserWithdrawnConsumer` 하나다(그룹 `interview-withdrawal`, `interview-withdrawal-retry`). 실패하면 `user.withdrawn.retry` → `user.withdrawn.dlq`로 옮긴다. DLQ 수동 처리는 `docs/withdrawal-dlq.md`.
+- 계정 쪽(`user`·`auth`)과 `interview`는 서로의 클래스를 참조하지 않는다. 탈퇴를 잇는 것은 Kafka뿐이고 `interview_sessions.user_idx`에는 외래 키가 없다. 면접 시작은 `users` 대신 `withdrawn_users`를 본다.
+- DB의 `processed_events` 테이블은 AI Worker가 멱등성 기록에 쓰므로 지우지 않는다.
 
 ### 레포 간 계약
 - `src/test/resources/contracts/`(JSON Schema + 예시, 구조는 그 폴더 `README.md`)가 backend·worker·notification·frontend 계약의 기계 검증용 원본이다. worker·notification·frontend CI가 `develop`에서 이 폴더를 받아 검증한다.
