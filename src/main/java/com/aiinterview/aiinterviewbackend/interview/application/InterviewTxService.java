@@ -14,7 +14,6 @@ import com.aiinterview.aiinterviewbackend.interview.domain.InterviewSession;
 import com.aiinterview.aiinterviewbackend.interview.domain.InterviewSessionRepository;
 import com.aiinterview.aiinterviewbackend.interview.domain.Occupation;
 import com.aiinterview.aiinterviewbackend.interview.domain.SessionStatus;
-import com.aiinterview.aiinterviewbackend.user.domain.UserRepository;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -37,7 +36,7 @@ public class InterviewTxService {
 
     private final InterviewSessionRepository sessionRepository;
     private final InterviewQaLogRepository qaLogRepository;
-    private final UserRepository userRepository;
+    private final WithdrawnUserService withdrawnUserService;
     private final ApplicationEventPublisher eventPublisher;
     private final InterviewProperties properties;
 
@@ -45,9 +44,7 @@ public class InterviewTxService {
     public SessionCreatedResponse createSession(
             Long userId, Occupation occupation, Experience experience, GeneratedQuestion question, int maxQuestions) {
         // 탈퇴한 뒤에도 Access Token은 만료까지 유효하고, AI Worker를 기다리는 동안 탈퇴할 수도 있다.
-        if (!userRepository.existsById(userId)) {
-            throw new BusinessException(ErrorCode.USER_NOT_FOUND);
-        }
+        withdrawnUserService.requireNotWithdrawn(userId);
         InterviewSession session = sessionRepository.save(InterviewSession.start(userId, occupation, experience));
         InterviewQaLog firstQuestion = qaLogRepository.save(InterviewQaLog.question(
                 session.getId(), 1, question.questionType(), question.questionText(), question.knowledgeId()));

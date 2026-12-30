@@ -31,7 +31,7 @@ contracts/
 | `events/answer.submitted.schema.json` | Kafka `answer.submitted` 값 | backend → worker |
 | `events/interview.completed.schema.json` | Kafka `interview.completed` 값 | backend → worker |
 | `events/report.generated.schema.json` | Kafka `report.generated` 값 | worker·backend(분석 타임아웃 `FAILED`) → notification |
-| `events/user.withdrawn.schema.json` | Kafka `user.withdrawn` 값 | backend → notification |
+| `events/user.withdrawn.schema.json` | Kafka `user.withdrawn` 값 | backend(계정) → backend(면접), notification |
 | `ai-worker/questions-first.request/response` | `POST /ai/v1/questions/first` | backend → worker / worker → backend |
 | `ai-worker/questions-next.request/response` | `POST /ai/v1/questions/next` | backend → worker / worker → backend |
 | `ai-worker/error.response` | AI Worker 4xx·5xx 본문 | worker → backend (backend는 본문을 읽지 않음) |

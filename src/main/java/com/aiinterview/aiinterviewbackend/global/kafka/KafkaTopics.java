@@ -12,6 +12,9 @@ public final class KafkaTopics {
     public static final String REPORT_GENERATED = "report.generated";
     public static final String USER_WITHDRAWN = "user.withdrawn";
 
+    /** {@code user.withdrawn} 처리에 실패한 메시지를 옮겨 다시 시도하는 토픽. 기본 토픽의 다음 메시지가 기다리지 않게 나눴다. */
+    public static final String USER_WITHDRAWN_RETRY = "user.withdrawn.retry";
+
     public static final String DLQ_SUFFIX = ".dlq";
 
     /** 원본 토픽. {@link KafkaTopicConfig}가 각각의 {@code .dlq} 토픽과 함께 선언한다. */

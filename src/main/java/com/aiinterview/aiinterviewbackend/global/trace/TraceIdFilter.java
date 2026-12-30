@@ -47,6 +47,12 @@ public class TraceIdFilter extends OncePerRequestFilter {
         return UUID.randomUUID().toString().replace("-", "").substring(0, 16);
     }
 
+    /** 지금 처리 중인 요청의 traceId. 없으면 새로 만든다. */
+    public static String currentTraceId() {
+        String traceId = MDC.get(MDC_KEY);
+        return traceId != null ? traceId : newTraceId();
+    }
+
     private String resolveTraceId(String headerValue) {
         if (headerValue != null && VALID_TRACE_ID.matcher(headerValue).matches()) {
             return headerValue;

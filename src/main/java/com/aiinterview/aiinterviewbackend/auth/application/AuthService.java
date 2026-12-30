@@ -5,13 +5,12 @@ import com.aiinterview.aiinterviewbackend.auth.domain.UserCredential;
 import com.aiinterview.aiinterviewbackend.auth.domain.UserCredentialRepository;
 import com.aiinterview.aiinterviewbackend.global.error.BusinessException;
 import com.aiinterview.aiinterviewbackend.global.error.ErrorCode;
+import com.aiinterview.aiinterviewbackend.user.application.WithdrawalOutbox;
 import com.aiinterview.aiinterviewbackend.user.domain.User;
 import com.aiinterview.aiinterviewbackend.user.domain.UserRepository;
-import com.aiinterview.aiinterviewbackend.user.domain.UserWithdrawnEvent;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -31,7 +30,7 @@ public class AuthService {
     private final LoginLockProperties loginLockProperties;
     private final EmailVerificationService emailVerificationService;
     private final RefreshTokenRepository refreshTokenRepository;
-    private final ApplicationEventPublisher eventPublisher;
+    private final WithdrawalOutbox withdrawalOutbox;
 
     /** 존재하지 않는 아이디로 로그인할 때도 비밀번호 비교 시간을 맞추기 위한 더미 해시 */
     private String dummyPasswordHash;
@@ -126,7 +125,8 @@ public class AuthService {
     }
 
     /**
-     * 회원 탈퇴 (설계 문서 3-2의 1-9). 본인 확인 뒤 사용자와 딸린 기록을 모두 지운다.
+     * 회원 탈퇴 (설계 문서 3-2의 1-9). 본인 확인 뒤 사용자와 계정 데이터를 지우고, 같은 트랜잭션에 탈퇴 소식을 저장한다. 면접 기록은
+     * 면접 쪽이 이 소식({@code user.withdrawn})을 받아 지운다.
      *
      * <p>비밀번호 실패 횟수·잠금은 예외를 던지더라도 커밋되어야 하므로 {@link BusinessException}에서는 롤백하지 않는다.
      */
@@ -149,7 +149,7 @@ public class AuthService {
         // 토큰 재발급은 토큰 → 사용자 순서로 잠근다. 같은 순서로 잠가 다른 탭의 재발급과 교착되지 않게 한다.
         refreshTokenRepository.revokeAllByUserId(userId, LocalDateTime.now());
         userRepository.deleteWithAllData(userId);
-        eventPublisher.publishEvent(new UserWithdrawnEvent(userId));
+        withdrawalOutbox.save(userId);
         log.info("User withdrawn. userId={}", userId);
     }
 

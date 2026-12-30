@@ -2,10 +2,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.ai-interview/events/user.withdrawn.schema.json",
   "title": "user.withdrawn",
-  "description": "Core API → 알림 서비스(분리 전에는 소비자 없음). 회원 탈퇴 커밋 뒤 발행. 키 userId.",
+  "description": "Core API(계정) → Core API(면접 기록 삭제), 알림 서비스. 회원 삭제와 함께 아웃박스에 저장하고 커밋 뒤 발행. 같은 메시지가 두 번 이상 올 수 있다. 키 userId.",
   "x-source": [
     "Confluence 3-3 문서 2장 2-4",
-    "backend UserWithdrawnEvent, UserEventKafkaListener, KafkaEventPublisher, EventEnvelope"
+    "backend UserWithdrawnEvent, WithdrawalOutbox, KafkaEventPublisher, EventEnvelope"
   ],
   "type": "object",
   "required": [
