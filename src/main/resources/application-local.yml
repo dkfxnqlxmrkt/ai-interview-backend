@@ -1,8 +1,16 @@
+server:
+  # 계정 서비스가 8080을 쓴다(Google에 등록한 로그인 주소). k3d 8081, 알림 8082와도 겹치지 않게 한다.
+  port: 8083
+
 spring:
   config:
     # 로컬 비밀값은 ai-interview-infra/.env 한 파일에서 읽는다(bootRun 작업 디렉터리 = 레포 루트).
     # 파일이 없으면 무시하고, 같은 키의 OS 환경변수가 있으면 환경변수가 우선한다.
     import: optional:file:../ai-interview-infra/.env[.properties]
+  # .env의 DB_USER는 PostgreSQL 관리자 계정이다. 이 서비스는 권한이 적은 전용 계정을 쓰므로 키를 따로 둔다.
+  datasource:
+    username: ${INTERVIEW_DB_USER:ai_interview_app}
+    password: ${INTERVIEW_DB_PASSWORD:${DB_PASSWORD}}
   jpa:
     properties:
       hibernate:
@@ -12,9 +20,8 @@ spring:
     bootstrap-servers: localhost:9092
 
 app:
-  auth:
-    oauth2:
-      redirect-uri: ${OAUTH2_REDIRECT_URI:http://localhost:5173/oauth2/callback}
+  account:
+    base-url: ${ACCOUNT_BASE_URL:http://localhost:8080}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
   ai-worker:

@@ -50,7 +50,7 @@ class InterviewMaxQuestionsIntegrationTest {
                 .willReturn(okJson("{\"questionType\": \"MAIN\", \"questionText\": \"첫 질문\"}")));
         aiWorker.stubFor(WireMock.post("/ai/v1/questions/next")
                 .willReturn(okJson("{\"questionType\": \"MAIN\", \"questionText\": \"다음 질문\"}")));
-        user = TestUsers.signupAndLogin(mockMvc, jsonMapper, jdbcTemplate);
+        user = TestUsers.login();
     }
 
     @Test

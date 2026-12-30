@@ -25,7 +25,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.KafkaAdmin;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -37,9 +36,6 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @IntegrationTest
 class AnalysisTimeoutIntegrationTest {
-
-    @Autowired
-    MockMvc mockMvc;
 
     @Autowired
     JsonMapper jsonMapper;
@@ -61,7 +57,7 @@ class AnalysisTimeoutIntegrationTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        user = TestUsers.signupAndLogin(mockMvc, jsonMapper, jdbcTemplate);
+        user = TestUsers.login();
         now = LocalDateTime.now().truncatedTo(ChronoUnit.MICROS);
     }
 

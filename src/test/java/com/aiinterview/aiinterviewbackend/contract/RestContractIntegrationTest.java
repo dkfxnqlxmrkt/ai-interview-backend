@@ -6,22 +6,17 @@ import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.aiinterview.aiinterviewbackend.auth.application.OAuth2AuthorizationCodeService;
 import com.aiinterview.aiinterviewbackend.support.Contracts;
 import com.aiinterview.aiinterviewbackend.support.IntegrationTest;
-import com.aiinterview.aiinterviewbackend.support.RefreshCookies;
 import com.aiinterview.aiinterviewbackend.support.TestUsers;
 import com.aiinterview.aiinterviewbackend.support.WireMockConfiguration;
-import com.aiinterview.aiinterviewbackend.user.domain.UserRepository;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,15 +24,13 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * frontend가 호출하는 REST 응답(인증·사용자·면접 세션·리포트·공통 오류)이 레포 간 계약 {@code contracts/rest/**}에 맞는지 확인한다.
+ * frontend가 호출하는 면접 REST 응답(세션·리포트·공통 오류)이 레포 간 계약 {@code contracts/rest/**}에 맞는지 확인한다.
  *
  * <p>면접 흐름을 한 번 실제로 진행하면서 그 과정에서 Core API가 AI Worker로 보내는 요청도 {@code contracts/ai-worker/*.request}로 검증한다. AI
  * Worker 응답은 계약 예시를 그대로 쓴다.
@@ -48,7 +41,6 @@ class RestContractIntegrationTest {
     private static final String SESSIONS = "/api/v1/interviews/sessions";
     private static final String FIRST = "/ai/v1/questions/first";
     private static final String NEXT = "/ai/v1/questions/next";
-    private static final String PASSWORD = "password123";
 
     @Autowired
     MockMvc mockMvc;
@@ -59,99 +51,12 @@ class RestContractIntegrationTest {
     @Autowired
     JdbcTemplate jdbcTemplate;
 
-    @Autowired
-    OAuth2AuthorizationCodeService authorizationCodeService;
-
-    @Autowired
-    UserRepository userRepository;
-
-    @Autowired
-    TransactionTemplate transactionTemplate;
-
-    String loginId;
-    long userId;
     String authorization;
-    String refreshToken;
 
     @BeforeEach
-    void setUp() throws Exception {
+    void setUp() {
         WireMockConfiguration.server().resetAll();
-        loginId = "contract_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
-        TestUsers.markEmailVerified(jdbcTemplate, loginId + "@example.com");
-        JsonNode signup = perform(
-                post("/api/v1/auth/signup")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
-                                "loginId",
-                                loginId,
-                                "password",
-                                PASSWORD,
-                                "name",
-                                "계약",
-                                "email",
-                                loginId + "@example.com"))),
-                status().isCreated(),
-                Contracts.REST_SIGNUP);
-        userId = signup.get("userId").asLong();
-        MvcResult login = mockMvc.perform(post("/api/v1/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("loginId", loginId, "password", PASSWORD))))
-                .andExpect(status().isOk())
-                .andReturn();
-        String body = login.getResponse().getContentAsString();
-        Contracts.assertValid(Contracts.REST_TOKEN, body);
-        authorization = "Bearer " + jsonMapper.readTree(body).get("accessToken").asString();
-        refreshToken = RefreshCookies.value(login);
-    }
-
-    // ---------- 인증 ----------
-
-    @Test
-    void 토큰_재발급과_OAuth_코드_교환_응답() throws Exception {
-        perform(
-                post("/api/v1/auth/refresh").cookie(RefreshCookies.of(refreshToken)),
-                status().isOk(),
-                Contracts.REST_TOKEN);
-
-        String code = transactionTemplate.execute(tx ->
-                authorizationCodeService.create(userRepository.findById(userId).orElseThrow()));
-        perform(
-                post("/api/v1/auth/oauth2/token")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("code", code))),
-                status().isOk(),
-                Contracts.REST_TOKEN);
-
-        // 일회용 코드 재사용
-        perform(
-                post("/api/v1/auth/oauth2/token")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("code", code))),
-                status().isUnauthorized(),
-                Contracts.REST_ERROR);
-    }
-
-    // ---------- 사용자 ----------
-
-    @Test
-    void 내_프로필_조회와_수정_응답() throws Exception {
-        JsonNode empty = perform(authorized(get("/api/v1/users/me")), status().isOk(), Contracts.REST_ME);
-        assertThat(empty.get("oauthConnections").isEmpty()).isTrue();
-
-        jdbcTemplate.update("""
-                INSERT INTO user_oauth_connections (user_idx, provider_idx, oauth2_user_id)
-                SELECT ?, idx, ? FROM oauth2_providers WHERE name = 'GOOGLE'
-                """, userId, "google-" + UUID.randomUUID());
-        String phone =
-                "010-" + String.format("%08d", Math.floorMod(UUID.randomUUID().hashCode(), 100_000_000));
-        JsonNode updated = perform(
-                authorized(patch("/api/v1/users/me"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
-                                "name", "계약수정", "phoneNumber", phone, "birthDate", "1998-03-15", "gender", "M"))),
-                status().isOk(),
-                Contracts.REST_ME);
-        assertThat(updated.get("oauthConnections")).hasSize(1);
+        authorization = TestUsers.login().authorization();
     }
 
     // ---------- 면접 흐름 ----------
@@ -272,15 +177,9 @@ class RestContractIntegrationTest {
 
     @Test
     void 인증_실패_응답() throws Exception {
-        perform(get("/api/v1/users/me"), status().isUnauthorized(), Contracts.REST_ERROR);
+        perform(get(SESSIONS), status().isUnauthorized(), Contracts.REST_ERROR);
         perform(
-                get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, "Bearer invalid"),
-                status().isUnauthorized(),
-                Contracts.REST_ERROR);
-        perform(
-                post("/api/v1/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("loginId", loginId, "password", "wrong-password"))),
+                get(SESSIONS).header(HttpHeaders.AUTHORIZATION, "Bearer invalid"),
                 status().isUnauthorized(),
                 Contracts.REST_ERROR);
     }

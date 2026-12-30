@@ -63,7 +63,7 @@ class InterviewFinishApiIntegrationTest {
     @BeforeEach
     void setUp() throws Exception {
         aiWorker.resetAll();
-        user = TestUsers.signupAndLogin(mockMvc, jsonMapper, jdbcTemplate);
+        user = TestUsers.login();
         JsonNode session = startSession();
         sessionId = session.get("sessionId").asLong();
         firstQaLogId = session.get("question").get("qaLogId").asLong();
@@ -260,7 +260,7 @@ class InterviewFinishApiIntegrationTest {
     @Test
     void 다른_사용자의_세션이면_404() throws Exception {
         submitAnswer(firstQaLogId, "답변");
-        TestUser other = TestUsers.signupAndLogin(mockMvc, jsonMapper, jdbcTemplate);
+        TestUser other = TestUsers.login();
 
         mockMvc.perform(post(SESSIONS + "/{sessionId}/finish", sessionId)
                         .header(HttpHeaders.AUTHORIZATION, other.authorization()))

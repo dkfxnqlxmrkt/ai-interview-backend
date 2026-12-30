@@ -15,8 +15,7 @@ import org.springframework.kafka.support.ProducerListener;
 import org.springframework.stereotype.Component;
 
 /**
- * 브로커가 받은 것을 확인할 때까지 기다리는 발행기. 실패하면 예외를 던지므로 호출한 쪽이 원본(아웃박스 행, Consumer offset)을 남겨 두고 다시 보낼 수
- * 있다.
+ * 브로커가 받은 것을 확인할 때까지 기다리는 발행기. 실패하면 예외를 던지므로 호출한 쪽이 Consumer offset을 남겨 두고 다시 보낼 수 있다.
  *
  * <p>브로커가 멈추면 최대 {@code max.block.ms} + {@link #DELIVERY_TIMEOUT}만큼 막힌다. <b>요청 스레드에서 쓰지 않는다.</b> 요청
  * 스레드는 {@link KafkaEventPublisher}를 쓴다.

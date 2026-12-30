@@ -20,7 +20,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-import tools.jackson.databind.json.JsonMapper;
 
 /** 면접 이력·세션 상세·종합 리포트 조회. 분석 결과와 리포트는 AI Worker가 쓰는 것처럼 SQL로 넣는다. */
 @IntegrationTest
@@ -32,16 +31,13 @@ class InterviewQueryApiIntegrationTest {
     MockMvc mockMvc;
 
     @Autowired
-    JsonMapper jsonMapper;
-
-    @Autowired
     JdbcTemplate jdbcTemplate;
 
     TestUser user;
 
     @BeforeEach
     void setUp() throws Exception {
-        user = TestUsers.signupAndLogin(mockMvc, jsonMapper, jdbcTemplate);
+        user = TestUsers.login();
     }
 
     // ---------- 목록 ----------
@@ -96,7 +92,7 @@ class InterviewQueryApiIntegrationTest {
 
     @Test
     void 다른_사용자의_세션은_목록에_나오지_않는다() throws Exception {
-        TestUser other = TestUsers.signupAndLogin(mockMvc, jsonMapper, jdbcTemplate);
+        TestUser other = TestUsers.login();
         insertSession(other, "IN_PROGRESS", "2026-12-01 10:00:00", null);
 
         fetch(SESSIONS)
@@ -172,7 +168,7 @@ class InterviewQueryApiIntegrationTest {
 
     @Test
     void 다른_사용자의_세션_상세는_404() throws Exception {
-        TestUser other = TestUsers.signupAndLogin(mockMvc, jsonMapper, jdbcTemplate);
+        TestUser other = TestUsers.login();
         long sessionId = insertSession(other, "IN_PROGRESS", "2026-12-01 10:00:00", null);
 
         fetch(SESSIONS + "/" + sessionId)
@@ -251,7 +247,7 @@ class InterviewQueryApiIntegrationTest {
 
     @Test
     void 다른_사용자의_리포트는_404() throws Exception {
-        TestUser other = TestUsers.signupAndLogin(mockMvc, jsonMapper, jdbcTemplate);
+        TestUser other = TestUsers.login();
         long sessionId = insertSession(other, "COMPLETED", "2026-12-03 11:20:05", "2026-12-03 11:40:08");
         insertReport(sessionId);
 

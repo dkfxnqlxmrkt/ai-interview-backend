@@ -71,7 +71,7 @@ class InterviewAnswerApiIntegrationTest {
     @BeforeEach
     void setUp() throws Exception {
         aiWorker.resetAll();
-        user = TestUsers.signupAndLogin(mockMvc, jsonMapper, jdbcTemplate);
+        user = TestUsers.login();
         JsonNode session = startSession(user);
         sessionId = session.get("sessionId").asLong();
         qaLogId = session.get("question").get("qaLogId").asLong();
@@ -156,7 +156,7 @@ class InterviewAnswerApiIntegrationTest {
 
     @Test
     void 다른_사용자의_세션이면_404() throws Exception {
-        TestUser other = TestUsers.signupAndLogin(mockMvc, jsonMapper, jdbcTemplate);
+        TestUser other = TestUsers.login();
 
         submit(other, sessionId, body(qaLogId, "답변", 30))
                 .andExpect(status().isNotFound())

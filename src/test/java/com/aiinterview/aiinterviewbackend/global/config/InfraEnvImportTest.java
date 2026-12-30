@@ -10,10 +10,12 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.context.config.ConfigDataEnvironmentPostProcessor;
+import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.PropertySource;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
+import org.springframework.core.io.ClassPathResource;
 
 /**
  * {@code local} 프로필의 {@code spring.config.import: optional:file:../ai-interview-infra/.env[.properties]}와 같은
@@ -30,18 +32,18 @@ class InfraEnvImportTest {
 
         ConfigDataEnvironmentPostProcessor.applyTo(environment);
 
-        assertThat(environment.resolvePlaceholders("${JWT_PRIVATE_KEY}")).isEqualTo("fake+private/key==");
+        assertThat(environment.resolvePlaceholders("${DB_PASSWORD}")).isEqualTo("fake+password/==");
         assertThat(environment.resolvePlaceholders("${DB_USER:ai_interview}")).isEqualTo("fake_user");
         assertThat(environment.resolvePlaceholders("${DB_NAME:ai_interview}")).isEqualTo("ai_interview");
     }
 
     @Test
     void 같은_키의_환경변수가_있으면_환경변수가_우선한다() throws IOException {
-        StandardEnvironment environment = environmentImporting(writeEnvFile(), Map.of("JWT_PRIVATE_KEY", "from-env"));
+        StandardEnvironment environment = environmentImporting(writeEnvFile(), Map.of("DB_PASSWORD", "from-env"));
 
         ConfigDataEnvironmentPostProcessor.applyTo(environment);
 
-        assertThat(environment.getProperty("JWT_PRIVATE_KEY")).isEqualTo("from-env");
+        assertThat(environment.getProperty("DB_PASSWORD")).isEqualTo("from-env");
         assertThat(environment.getProperty("DB_USER")).isEqualTo("fake_user");
     }
 
@@ -51,7 +53,7 @@ class InfraEnvImportTest {
 
         ConfigDataEnvironmentPostProcessor.applyTo(environment);
 
-        assertThat(environment.containsProperty("JWT_PRIVATE_KEY")).isFalse();
+        assertThat(environment.containsProperty("DB_PASSWORD")).isFalse();
     }
 
     @Test
@@ -65,12 +67,36 @@ class InfraEnvImportTest {
                 .noneMatch(name -> name.contains("ai-interview-infra"));
     }
 
+    /** 실제 .env를 읽지 않도록 application-local.yml의 값만 가짜 키로 풀어 본다. */
+    @Test
+    void local_프로필은_관리자_계정_대신_면접_전용_DB_계정을_쓴다() throws IOException {
+        Map<String, Object> shared = Map.of("DB_USER", "admin", "DB_PASSWORD", "shared");
+        assertThat(localProperty("spring.datasource.username", shared)).isEqualTo("ai_interview_app");
+        assertThat(localProperty("spring.datasource.password", shared)).isEqualTo("shared");
+
+        Map<String, Object> own =
+                Map.of("DB_PASSWORD", "shared", "INTERVIEW_DB_USER", "own_user", "INTERVIEW_DB_PASSWORD", "own");
+        assertThat(localProperty("spring.datasource.username", own)).isEqualTo("own_user");
+        assertThat(localProperty("spring.datasource.password", own)).isEqualTo("own");
+    }
+
+    private static String localProperty(String name, Map<String, Object> envFile) throws IOException {
+        StandardEnvironment environment = new StandardEnvironment();
+        // 실행하는 컴퓨터의 환경변수에 영향받지 않게 한다.
+        environment.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
+        environment.getPropertySources().addLast(new MapPropertySource("env", envFile));
+        new YamlPropertySourceLoader()
+                .load("local", new ClassPathResource("application-local.yml"))
+                .forEach(environment.getPropertySources()::addLast);
+        return environment.getProperty(name);
+    }
+
     private Path writeEnvFile() throws IOException {
         Path envFile = tempDir.resolve(".env");
         Files.writeString(envFile, """
                 # 가짜 값
                 DB_USER=fake_user
-                JWT_PRIVATE_KEY=fake+private/key==
+                DB_PASSWORD=fake+password/==
                 """);
         return envFile;
     }

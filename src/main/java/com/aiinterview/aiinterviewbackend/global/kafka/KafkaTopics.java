@@ -10,6 +10,8 @@ public final class KafkaTopics {
     public static final String ANSWER_SUBMITTED = "answer.submitted";
     public static final String INTERVIEW_COMPLETED = "interview.completed";
     public static final String REPORT_GENERATED = "report.generated";
+
+    /** 계정 서비스가 선언하고 발행한다. 이 서비스는 읽기만 한다. */
     public static final String USER_WITHDRAWN = "user.withdrawn";
 
     /** {@code user.withdrawn} 처리에 실패한 메시지를 옮겨 다시 시도하는 토픽. 기본 토픽의 다음 메시지가 기다리지 않게 나눴다. */
@@ -17,9 +19,8 @@ public final class KafkaTopics {
 
     public static final String DLQ_SUFFIX = ".dlq";
 
-    /** 원본 토픽. {@link KafkaTopicConfig}가 각각의 {@code .dlq} 토픽과 함께 선언한다. */
-    public static final List<String> SOURCE_TOPICS =
-            List.of(ANSWER_SUBMITTED, INTERVIEW_COMPLETED, REPORT_GENERATED, USER_WITHDRAWN);
+    /** 이 서비스가 선언하는 원본 토픽. {@link KafkaTopicConfig}가 각각의 {@code .dlq} 토픽과 함께 선언한다. */
+    public static final List<String> SOURCE_TOPICS = List.of(ANSWER_SUBMITTED, INTERVIEW_COMPLETED, REPORT_GENERATED);
 
     private KafkaTopics() {}
 

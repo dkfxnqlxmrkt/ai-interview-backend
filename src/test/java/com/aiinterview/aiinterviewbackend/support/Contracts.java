@@ -36,10 +36,6 @@ public final class Contracts {
     public static final String AI_NEXT_RESPONSE = "ai-worker/questions-next.response.schema.json";
 
     // REST
-    public static final String REST_TOKEN = "rest/auth/token.response.schema.json";
-    public static final String REST_SIGNUP = "rest/auth/signup.response.schema.json";
-    public static final String REST_LOGIN_ID_RECOVERY = "rest/auth/login-id-recovery.response.schema.json";
-    public static final String REST_ME = "rest/users/me.response.schema.json";
     public static final String REST_CREATE_SESSION = "rest/interviews/create-session.response.schema.json";
     public static final String REST_NEXT_QUESTION = "rest/interviews/next-question.response.schema.json";
     public static final String REST_FINISH = "rest/interviews/finish.response.schema.json";
@@ -47,9 +43,6 @@ public final class Contracts {
     public static final String REST_GET_SESSION = "rest/interviews/get-session.response.schema.json";
     public static final String REST_GET_REPORT = "rest/interviews/get-report.response.schema.json";
     public static final String REST_ERROR = "rest/common/error.response.schema.json";
-
-    // 내부 REST
-    public static final String INTERNAL_USER_CONTACT = "internal/users/contact.response.schema.json";
 
     private static final SchemaRegistry REGISTRY = SchemaRegistry.withDefaultDialect(
             SpecificationVersion.DRAFT_2020_12,

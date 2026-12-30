@@ -62,7 +62,7 @@ class InterviewSessionApiIntegrationTest {
     @BeforeEach
     void setUp() throws Exception {
         aiWorker.resetAll();
-        user = TestUsers.signupAndLogin(mockMvc, jsonMapper, jdbcTemplate);
+        user = TestUsers.login();
     }
 
     // ---------- 세션 생성 ----------
@@ -241,7 +241,7 @@ class InterviewSessionApiIntegrationTest {
     void 다른_사용자의_세션이면_404() throws Exception {
         long sessionId = startSession();
         answer(sessionId, 1, "답변");
-        TestUser other = TestUsers.signupAndLogin(mockMvc, jsonMapper, jdbcTemplate);
+        TestUser other = TestUsers.login();
 
         mockMvc.perform(post(SESSIONS + "/{sessionId}/questions/next", sessionId)
                         .header(HttpHeaders.AUTHORIZATION, other.authorization()))
@@ -340,7 +340,7 @@ class InterviewSessionApiIntegrationTest {
 
     /** 보내야 할 질문은 "중복 질문"(2번 출제), "최근 질문", "오래된 질문"이고 나머지는 빠져야 한다. */
     private void insertPreviousQuestions() throws Exception {
-        TestUser other = TestUsers.signupAndLogin(mockMvc, jsonMapper, jdbcTemplate);
+        TestUser other = TestUsers.login();
         // 삽입 순서(idx)와 출제 시각 순서를 다르게 해 시각 기준 정렬을 확인한다.
         long latest = insertSession(user, "ICT", "EXPERIENCED", "NO_ANSWER");
         insertQuestion(latest, 1, "MAIN", "중복 질문", 1);

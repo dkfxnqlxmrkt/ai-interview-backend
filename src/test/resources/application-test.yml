@@ -4,21 +4,11 @@ spring:
     listener:
       # Consumer(user.withdrawn)를 켜지 않는다. 필요한 테스트는 @WithdrawalPipelineTest로 켠다.
       auto-startup: false
-  security:
-    oauth2:
-      client:
-        registration:
-          google:
-            client-id: test-client-id
-            client-secret: test-client-secret
 
 app:
   # 주기 작업(분석 타임아웃 등)을 끈다. 로직은 서비스를 직접 호출해 테스트한다.
   scheduling:
     enabled: false
-  auth:
-    oauth2:
-      redirect-uri: http://localhost:5173/oauth2/callback
   cors:
     allowed-origins: http://localhost:5173
   ai-worker:

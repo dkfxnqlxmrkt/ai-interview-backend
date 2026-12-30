@@ -6,11 +6,18 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.aiinterview.aiinterviewbackend.global.kafka.KafkaAckSender;
+import com.aiinterview.aiinterviewbackend.support.AccountStub;
 import com.aiinterview.aiinterviewbackend.support.Contracts;
 import com.aiinterview.aiinterviewbackend.support.KafkaTestRecords;
+import com.aiinterview.aiinterviewbackend.support.WireMockConfiguration;
 import com.aiinterview.aiinterviewbackend.support.WithdrawalPipelineTest;
+import com.github.tomakehurst.wiremock.client.WireMock;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -23,6 +30,7 @@ import org.apache.kafka.clients.consumer.OffsetAndMetadata;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.clients.producer.RecordMetadata;
 import org.apache.kafka.common.TopicPartition;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,10 +39,15 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.KafkaException;
+import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
+import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * {@code user.withdrawn} 처리와 실패 처리 (설계 문서 3-3의 2-4, 3장). 처리 실패는 DB 트리거로 만든다. 정해 둔 회원 번호를 {@code
@@ -62,6 +75,22 @@ class UserWithdrawnConsumerIntegrationTest {
     @Autowired
     JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    MockMvc mockMvc;
+
+    /** 앱이 먼저 뜨고 계정 서비스가 나중에 토픽을 만드는 순서다. 아래 테스트는 모두 이렇게 늦게 생긴 토픽에서 소식을 받는다. */
+    @BeforeAll
+    static void createTopicAfterStartup(
+            @Autowired KafkaAdmin kafkaAdmin, @Autowired KafkaListenerEndpointRegistry listeners) throws Exception {
+        try (Admin admin = Admin.create(kafkaAdmin.getConfigurationProperties())) {
+            assertThat(listeners.getListenerContainer("interview-withdrawal").isRunning())
+                    .isTrue();
+            assertThat(admin.listTopics().names().get()).doesNotContain(TOPIC);
+        }
+        kafkaAdmin.createOrModifyTopics(
+                TopicBuilder.name(TOPIC).partitions(3).replicas(1).build());
+    }
+
     @BeforeEach
     void installFailureTrigger() {
         jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS test_failing (member BIGINT PRIMARY KEY)");
@@ -76,6 +105,50 @@ class UserWithdrawnConsumerIntegrationTest {
                 """);
         jdbcTemplate.execute("CREATE OR REPLACE TRIGGER test_fail_withdrawal BEFORE INSERT ON withdrawn_users"
                 + " FOR EACH ROW EXECUTE FUNCTION test_fail_withdrawal()");
+    }
+
+    @Test
+    void 앱보다_늦게_생긴_토픽의_소식을_받아_그_회원의_기록만_지우고_남은_토큰으로_면접을_시작하지_못하게_한다() throws Exception {
+        long userId = userWithInterview();
+        long other = userWithInterview();
+        long sessionId = jdbcTemplate.queryForObject(
+                "SELECT idx FROM interview_sessions WHERE user_idx = ?", Long.class, userId);
+        jdbcTemplate.update(
+                "INSERT INTO interview_qa_logs (session_idx, step, question_type, question_text) VALUES (?, 1, 'MAIN', '질문')",
+                sessionId);
+        jdbcTemplate.update("""
+                INSERT INTO interview_reports
+                    (session_idx, total_score, category_scores, overall_feedback, strengths, weaknesses)
+                VALUES (?, 80, '{"expertise": 80, "logic": 80, "communication": 80, "attitude": 80}', '총평', '[]', '[]')
+                """, sessionId);
+
+        send(TOPIC, userId, message(userId));
+        awaitDeleted(userId);
+
+        assertThat(interviews(other)).isEqualTo(1);
+        for (String table : List.of("interview_qa_logs", "interview_reports")) {
+            assertThat(jdbcTemplate.queryForObject(
+                            "SELECT COUNT(*) FROM " + table + " WHERE session_idx = ?", Integer.class, sessionId))
+                    .as(table)
+                    .isZero();
+        }
+        String authorization = "Bearer " + AccountStub.token(userId);
+        WireMockConfiguration.server().resetAll();
+        WireMockConfiguration.server()
+                .stubFor(WireMock.post("/ai/v1/questions/first")
+                        .willReturn(
+                                WireMock.okJson(Contracts.read("ai-worker/examples/questions-first.response.json"))));
+        mockMvc.perform(post("/api/v1/interviews/sessions")
+                        .header(HttpHeaders.AUTHORIZATION, authorization)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"occupation\": \"ICT\", \"experience\": \"NEW\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("USER_NOT_FOUND"));
+        mockMvc.perform(get("/api/v1/interviews/sessions/{sessionId}", sessionId)
+                        .header(HttpHeaders.AUTHORIZATION, authorization))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("SESSION_NOT_FOUND"));
+        assertThat(interviews(userId)).isZero();
     }
 
     @Test

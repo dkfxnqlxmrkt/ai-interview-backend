@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.kafka.core.KafkaAdmin;
 
-/** 애플리케이션이 뜰 때 토픽 9개(원본 4 + {@code .dlq} 4 + {@code user.withdrawn.retry})가 파티션 3, 복제 1로 만들어지는지 확인한다 (설계 문서 3-3의 1장). */
+/** 애플리케이션이 뜰 때 토픽 8개(원본 3 + {@code .dlq} 4 + {@code user.withdrawn.retry})만 파티션 3, 복제 1로 만들어지는지 확인한다 (설계 문서 3-3의 1장). */
 @IntegrationTest
 class KafkaTopicIntegrationTest {
 
@@ -24,19 +24,22 @@ class KafkaTopicIntegrationTest {
     KafkaAdmin kafkaAdmin;
 
     @Test
-    void 모든_토픽이_파티션_3개로_생성된다() {
-        Map<String, TopicDescription> topics = kafkaAdmin.describeTopics(
+    void user_withdrawn을_뺀_토픽_8개를_파티션_3개로_만든다() throws Exception {
+        List<String> declared = List.of(
                 "answer.submitted",
                 "answer.submitted.dlq",
                 "interview.completed",
                 "interview.completed.dlq",
                 "report.generated",
                 "report.generated.dlq",
-                "user.withdrawn",
                 "user.withdrawn.retry",
                 "user.withdrawn.dlq");
 
-        assertThat(topics).hasSize(9);
+        // user.withdrawn은 계정 서비스가 선언한다.
+        try (Admin admin = Admin.create(kafkaAdmin.getConfigurationProperties())) {
+            assertThat(admin.listTopics().names().get()).containsExactlyInAnyOrderElementsOf(declared);
+        }
+        Map<String, TopicDescription> topics = kafkaAdmin.describeTopics(declared.toArray(String[]::new));
         assertThat(topics.values().stream()
                         .collect(Collectors.toMap(
                                 TopicDescription::name, d -> d.partitions().size())))
@@ -49,7 +52,7 @@ class KafkaTopicIntegrationTest {
 
     @Test
     void 이미_있는_토픽도_탈퇴_토픽만_보관_기간을_무제한으로_바꾼다() throws Exception {
-        List<String> withdrawn = List.of("user.withdrawn", "user.withdrawn.retry", "user.withdrawn.dlq");
+        List<String> withdrawn = List.of("user.withdrawn.retry", "user.withdrawn.dlq");
         List<String> others = List.of("answer.submitted", "report.generated.dlq");
         try (Admin admin = Admin.create(kafkaAdmin.getConfigurationProperties())) {
             setRetention(admin, withdrawn, "3600000");
