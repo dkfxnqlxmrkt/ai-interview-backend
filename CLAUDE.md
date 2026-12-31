@@ -66,7 +66,7 @@ docker build -t ai-interview-backend:local .
 - 기능별 패키지: `{feature}/api`(컨트롤러·요청/응답), `{feature}/application`(서비스), `{feature}/domain`(엔티티·리포지토리)
   - `global/error`: `ErrorCode` + `BusinessException`을 던지면 `GlobalExceptionHandler`가 공통 에러 응답으로 변환
   - `global/trace`: `X-Trace-Id` → MDC `traceId`, `global/security`: Security·CORS 설정, 계정 서비스 공개키로 토큰 확인(`JwtDecoderConfig`. 5분마다 새로 받고, 받지 못할 때만 마지막 키를 1시간까지 더 쓴다. `app.account.*`)
-  - `global/kafka`: 토픽 선언(`KafkaTopics`), 공통 본문·헤더를 붙여 발행하는 `KafkaEventPublisher`, 브로커 확인까지 기다리는 `KafkaAckSender`. 토픽 8개(원본 3 + `.dlq` 4 + `user.withdrawn.retry`)를 이 레포가 선언한다. `user.withdrawn`은 계정 서비스가 선언한다
+  - `global/kafka`: 토픽 선언(`KafkaTopics`), 공통 본문·헤더를 붙여 발행하는 `KafkaEventPublisher`, 브로커 확인까지 기다리는 `KafkaAckSender`. 토픽 16개(원본 7 + `.dlq` 8 + `user.withdrawn.retry`)를 이 레포가 선언한다. 그중 `scoring.*`·`report.requested`·`report.finished`는 선언만 하고 아직 쓰지 않는다(AIS-106). `user.withdrawn`은 계정 서비스가 선언한다
   - `global/config`: 스케줄링(`app.scheduling.enabled`)
 
 ## 개발 규칙

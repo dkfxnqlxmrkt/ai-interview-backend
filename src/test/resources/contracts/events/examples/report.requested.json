@@ -1,0 +1,35 @@
+{
+  "eventId": "aa0e8400-e29b-41d4-a716-446655440006",
+  "traceId": "9f8e7d6c5b4a3210",
+  "eventType": "REPORT_REQUESTED",
+  "occurredAt": "2026-12-03T11:41:00.000+09:00",
+  "payload": {
+    "sessionId": 1024,
+    "occupation": "ICT",
+    "experience": "EXPERIENCED",
+    "items": [
+      {
+        "step": 1,
+        "questionType": "MAIN",
+        "questionText": "대용량 메시지 큐 병목 해결 경험을 말씀해 주세요.",
+        "answerText": "ActiveMQ Consumer 장애 시 ACK 제어와 DLQ 분리로 유실을 막았습니다.",
+        "score": 82.0,
+        "feedback": "장애 상황과 대응을 구체적으로 설명했습니다. 결과를 수치로 덧붙이면 더 좋습니다."
+      },
+      {
+        "step": 2,
+        "questionType": "FOLLOW_UP",
+        "questionText": "그때 병목의 원인은 무엇이었나요?",
+        "answerText": "",
+        "score": 0,
+        "feedback": "답변이 없어 평가할 수 없습니다. 경험을 떠올려 짧게라도 답해 보세요."
+      }
+    ],
+    "intentCounts": {
+      "technology": 1
+    },
+    "emotionCounts": {
+      "neutral": 1
+    }
+  }
+}

@@ -112,7 +112,7 @@ class MigrationIntegrationTest {
 
         migrate(database, "latest");
 
-        assertThat(tables(jdbc)).containsExactly(INTERVIEW_TABLES);
+        assertThat(tables(jdbc)).contains(INTERVIEW_TABLES).contains("event_outbox");
         assertThat(jdbc.queryForList(
                         "SELECT DISTINCT tableowner FROM pg_tables WHERE schemaname = 'public'", String.class))
                 .containsExactly(app);

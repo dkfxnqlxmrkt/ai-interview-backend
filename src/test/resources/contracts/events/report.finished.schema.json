@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.ai-interview/events/report.finished.schema.json",
+  "title": "report.finished",
+  "description": "AI Worker → Core API. 종합 리포트 생성 결과. 총점은 Core API가 문항 점수 평균으로 계산하므로 없다. 키 sessionId. COMPLETED면 결과 값이 모두 있고, FAILED면 모두 null.",
+  "x-source": [
+    "Confluence 3-3 문서 7장 7-2, 7-4, 7-5",
+    "ai-interview-worker ReportResult(LLM 결과)"
+  ],
+  "type": "object",
+  "required": [
+    "eventId",
+    "traceId",
+    "eventType",
+    "occurredAt",
+    "payload"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+      "description": "UUID. 헤더 X-Event-Id와 같은 값. (요청의 eventId, status)로 만든 고정 값이라 같은 결과를 다시 보내도 같다."
+    },
+    "traceId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9-]{1,64}$",
+      "description": "헤더 X-Trace-Id와 같은 값"
+    },
+    "eventType": {
+      "const": "REPORT_FINISHED"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})$",
+      "description": "오프셋을 포함한 ISO-8601 (예: 2026-12-03T11:30:00.123+09:00). 오프셋 없는 값은 위반"
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "sessionId",
+        "requestId",
+        "status",
+        "categoryScores",
+        "overallFeedback",
+        "strengths",
+        "weaknesses"
+      ],
+      "properties": {
+        "sessionId": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "requestId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "description": "처리한 요청의 eventId"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "COMPLETED",
+            "FAILED"
+          ]
+        },
+        "categoryScores": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "expertise",
+            "logic",
+            "communication",
+            "attitude"
+          ],
+          "properties": {
+            "expertise": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "직무 전문성"
+            },
+            "logic": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "논리성"
+            },
+            "communication": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "전달력"
+            },
+            "attitude": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "태도·인성"
+            }
+          },
+          "additionalProperties": false,
+          "description": "FAILED이면 null"
+        },
+        "overallFeedback": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "FAILED이면 null"
+        },
+        "strengths": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "minItems": 1,
+          "maxItems": 5,
+          "items": {
+            "type": "string"
+          },
+          "description": "FAILED이면 null"
+        },
+        "weaknesses": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "minItems": 1,
+          "maxItems": 5,
+          "items": {
+            "type": "string"
+          },
+          "description": "FAILED이면 null"
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "COMPLETED"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "categoryScores": {
+                "type": "object"
+              },
+              "overallFeedback": {
+                "type": "string"
+              },
+              "strengths": {
+                "type": "array"
+              },
+              "weaknesses": {
+                "type": "array"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "FAILED"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "categoryScores": {
+                "type": "null"
+              },
+              "overallFeedback": {
+                "type": "null"
+              },
+              "strengths": {
+                "type": "null"
+              },
+              "weaknesses": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "additionalProperties": false
+}

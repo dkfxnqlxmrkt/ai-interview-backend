@@ -75,7 +75,7 @@ app:
       timeout: 24h
   kafka:
     topic:
-      # NewTopic 빈으로 선언하는 토픽 8개(원본 3 + .dlq 4 + user.withdrawn.retry)에 공통 적용. 단일 브로커이므로 복제 1
+      # NewTopic 빈으로 선언하는 토픽 16개(원본 7 + .dlq 8 + user.withdrawn.retry)에 공통 적용. 단일 브로커이므로 복제 1
       # user.withdrawn은 계정 서비스가 선언한다. 처리 실패를 같은 파티션 번호로 옮기므로 파티션 수가 같아야 한다.
       partitions: 3
       replicas: 1

@@ -1,0 +1,17 @@
+{
+  "eventId": "aa0e8400-e29b-41d4-a716-446655440004",
+  "traceId": "9f8e7d6c5b4a3210",
+  "eventType": "SCORING_FINISHED",
+  "occurredAt": "2026-12-03T11:32:20.000+09:00",
+  "payload": {
+    "sessionId": 1024,
+    "qaLogId": 5013,
+    "requestId": "aa0e8400-e29b-41d4-a716-446655440002",
+    "status": "COMPLETED",
+    "score": 0,
+    "feedback": "답변이 없어 평가할 수 없습니다. 경험을 떠올려 짧게라도 답해 보세요.",
+    "summary": "답변하지 않음",
+    "intents": [],
+    "emotions": []
+  }
+}
