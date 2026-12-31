@@ -11,7 +11,7 @@ public final class KafkaTopics {
     public static final String INTERVIEW_COMPLETED = "interview.completed";
     public static final String REPORT_GENERATED = "report.generated";
 
-    // 채점·리포트의 요청과 결과 (설계 문서 3-3의 7장). 선언만 하고 아직 보내거나 받지 않는다.
+    // 채점·리포트의 요청과 결과 (설계 문서 3-3의 7장). 요청은 app.interview.event-flow-enabled를 켜야 보내고, 결과는 항상 받는다.
     public static final String SCORING_REQUESTED = "scoring.requested";
     public static final String SCORING_FINISHED = "scoring.finished";
     public static final String REPORT_REQUESTED = "report.requested";

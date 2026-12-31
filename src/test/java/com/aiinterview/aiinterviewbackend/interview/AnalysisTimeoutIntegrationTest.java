@@ -2,6 +2,7 @@ package com.aiinterview.aiinterviewbackend.interview;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.aiinterview.aiinterviewbackend.global.kafka.EventOutbox;
 import com.aiinterview.aiinterviewbackend.interview.application.AnalysisTimeoutService;
 import com.aiinterview.aiinterviewbackend.support.Contracts;
 import com.aiinterview.aiinterviewbackend.support.IntegrationTest;
@@ -48,6 +49,9 @@ class AnalysisTimeoutIntegrationTest {
 
     @Autowired
     AnalysisTimeoutService analysisTimeoutService;
+
+    @Autowired
+    EventOutbox eventOutbox;
 
     @Autowired
     KafkaAdmin kafkaAdmin;
@@ -173,6 +177,7 @@ class AnalysisTimeoutIntegrationTest {
 
     /** 이 테스트의 사용자(키 {@code userId})에게 발행된 {@code report.generated} */
     private List<ConsumerRecord<String, String>> receiveReportGenerated() {
+        eventOutbox.publishPending();
         return KafkaTestRecords.receive(kafkaAdmin, "report.generated", String.valueOf(user.id()), 1);
     }
 
