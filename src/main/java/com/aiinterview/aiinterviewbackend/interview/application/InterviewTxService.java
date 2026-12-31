@@ -16,6 +16,7 @@ import com.aiinterview.aiinterviewbackend.interview.domain.Occupation;
 import com.aiinterview.aiinterviewbackend.interview.domain.SessionStatus;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -39,6 +40,7 @@ public class InterviewTxService {
     private final WithdrawnUserService withdrawnUserService;
     private final ApplicationEventPublisher eventPublisher;
     private final InterviewProperties properties;
+    private final AnalysisRequester analysisRequester;
 
     @Transactional
     public SessionCreatedResponse createSession(
@@ -105,11 +107,16 @@ public class InterviewTxService {
                 question.questionText(),
                 question.knowledgeId(),
                 question.idealAnswerSummary()));
+        if (properties.eventFlowEnabled()) {
+            // 꼬리질문이 채점에 밀리지 않게 다음 질문이 나온 뒤에 이전 답변의 채점을 요청한다 (설계 문서 3-3의 7-3).
+            analysisRequester.requestScoring(sessionId, qaLogs.getLast().getId(), now());
+        }
         return QuestionResponse.from(saved);
     }
 
     /**
-     * 답변을 저장하고 {@link AnswerSubmittedEvent}를 발행한다.
+     * 답변을 저장하고 {@link AnswerSubmittedEvent}를 발행한다. 새 흐름({@link InterviewProperties#eventFlowEnabled()})이면 발행하지 않고,
+     * 다음 질문을 저장하거나 면접을 끝낼 때 채점을 요청한다.
      *
      * <p>세션 행을 잠가 같은 세션의 종료·다음 질문 요청과 순서를 맞춘다. 검사 순서: 세션 소유 → 진행 중 → 문항 소속 → 미답변.
      */
@@ -127,6 +134,9 @@ public class InterviewTxService {
         if (updated == 0) {
             throw new BusinessException(ErrorCode.ANSWER_ALREADY_SUBMITTED);
         }
+        if (properties.eventFlowEnabled()) {
+            return;
+        }
         eventPublisher.publishEvent(new AnswerSubmittedEvent(
                 sessionId,
                 userId,
@@ -139,7 +149,8 @@ public class InterviewTxService {
     }
 
     /**
-     * 면접을 종료하고 종합 리포트 생성을 요청한다. 상태별 처리는 설계 문서 3-3의 4-3을 따른다.
+     * 면접을 종료하고 종합 리포트 생성을 요청한다. 상태별 처리는 설계 문서 3-3의 4-3을 따른다. 아래의 "발행"은 {@code interview.completed}이고, 새
+     * 흐름({@link InterviewProperties#eventFlowEnabled()})이면 그 대신 남은 채점과 리포트를 요청한다.
      *
      * <ul>
      *   <li>{@code IN_PROGRESS}: 미답변 문항을 {@code SKIPPED}로 바꾼다. 내용이 있는 답변이 있으면 {@code ANALYZING}으로 전환한 뒤 발행하고, 없으면
@@ -156,25 +167,24 @@ public class InterviewTxService {
         InterviewSession session = sessionRepository
                 .findByIdAndUserIdForUpdate(sessionId, userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.SESSION_NOT_FOUND));
-        LocalDateTime now = LocalDateTime.now();
-        int answeredCount = qaLogRepository.countBySessionIdAndAnswerTextIsNotNull(sessionId);
+        LocalDateTime now = now();
         switch (session.statusAt(now, properties.resumeLimit())) {
             case IN_PROGRESS -> {
                 qaLogRepository.skipUnanswered(sessionId);
                 if (qaLogRepository.existsBySessionIdAndAnswerWordCountGreaterThan(sessionId, 0)) {
                     session.startAnalysis(now);
-                    publishInterviewCompleted(session, answeredCount);
+                    requestAnalysis(session, false);
                 } else {
                     session.finishWithoutAnswer(now);
                 }
             }
             case FAILED -> {
                 session.startAnalysis(now);
-                publishInterviewCompleted(session, answeredCount);
+                requestAnalysis(session, true);
             }
             case ANALYZING -> {
                 if (session.renewAnalysisRequest(now, reanalysisInterval)) {
-                    publishInterviewCompleted(session, answeredCount);
+                    requestAnalysis(session, true);
                 }
             }
             case COMPLETED, NO_ANSWER, ABANDONED -> throw new BusinessException(ErrorCode.INVALID_SESSION_STATUS);
@@ -182,9 +192,22 @@ public class InterviewTxService {
         return SessionFinishedResponse.from(session);
     }
 
-    private void publishInterviewCompleted(InterviewSession session, int answeredCount) {
+    private void requestAnalysis(InterviewSession session, boolean reanalysis) {
+        if (properties.eventFlowEnabled()) {
+            analysisRequester.requestOnFinish(session.getId(), session.getFinishedAt(), reanalysis);
+            return;
+        }
         eventPublisher.publishEvent(new InterviewCompletedEvent(
-                session.getId(), session.getUserId(), session.getOccupation(), session.getExperience(), answeredCount));
+                session.getId(),
+                session.getUserId(),
+                session.getOccupation(),
+                session.getExperience(),
+                qaLogRepository.countBySessionIdAndAnswerTextIsNotNull(session.getId())));
+    }
+
+    /** DB와 같은 정밀도(마이크로초)로 자른 지금 시각. 채점 요청이 면접 종료 전인지 비교하는 값이 저장하며 달라지지 않게 한다. */
+    private static LocalDateTime now() {
+        return LocalDateTime.now().truncatedTo(ChronoUnit.MICROS);
     }
 
     /** 이어하기 제한이 지난 세션({@code ABANDONED})도 거절한다. */

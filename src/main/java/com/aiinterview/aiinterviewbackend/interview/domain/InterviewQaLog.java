@@ -18,8 +18,8 @@ import lombok.NoArgsConstructor;
 /**
  * 면접 문항(질문 1개와 그 답변). 질문을 출제할 때 행이 만들어지고 답변·분석 결과가 채워진다.
  *
- * <p>분석 필드(점수, 피드백, 감정·의도 등)는 AI Worker가 기록하므로 Core API는 조회에 필요한 컬럼만 읽기 전용으로 매핑한다.
- * 쓰기 책임은 설계 문서 3-3의 4-1을 따른다.
+ * <p>분석 필드(점수, 피드백, 감정·의도 등)는 옛 방식의 AI Worker나 {@code AnalysisResultService}가 조건부 SQL로 기록하므로, 엔티티에는 조회에
+ * 필요한 컬럼만 읽기 전용으로 매핑한다. 쓰기 책임은 설계 문서 3-3의 4-1·7-4를 따른다.
  */
 @Entity
 @Table(name = "interview_qa_logs")
@@ -66,11 +66,11 @@ public class InterviewQaLog {
     @Column(name = "answer_time_sec", nullable = false)
     private int answerTimeSec;
 
-    /** AI Worker가 채점 후 기록한다. Core API는 읽기만 한다. */
+    /** 채점 후 SQL로 기록한다. 엔티티로는 읽기만 한다. */
     @Column(name = "score", precision = 5, scale = 2, insertable = false, updatable = false)
     private BigDecimal score;
 
-    /** AI Worker가 채점 후 기록한다. Core API는 읽기만 한다. */
+    /** 채점 후 SQL로 기록한다. 엔티티로는 읽기만 한다. */
     @Column(name = "ai_feedback", insertable = false, updatable = false)
     private String aiFeedback;
 

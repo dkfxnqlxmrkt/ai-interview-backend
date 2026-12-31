@@ -1,12 +1,12 @@
 package com.aiinterview.aiinterviewbackend.interview.application;
 
-import com.aiinterview.aiinterviewbackend.interview.domain.AnalysisTimedOutEvent;
+import com.aiinterview.aiinterviewbackend.global.kafka.EventOutbox;
+import com.aiinterview.aiinterviewbackend.global.kafka.KafkaTopics;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,24 +24,33 @@ import org.springframework.transaction.annotation.Transactional;
 public class AnalysisTimeoutService {
 
     private final JdbcTemplate jdbcTemplate;
-    private final ApplicationEventPublisher eventPublisher;
+    private final EventOutbox outbox;
     private final InterviewProperties properties;
 
-    /** @return {@code FAILED}로 바꾼 세션 수 */
+    private record TimedOut(long sessionId, long userId) {}
+
+    /**
+     * 실패 알림({@code report.generated} {@code FAILED})은 상태 변경과 같은 트랜잭션에서 아웃박스에 저장한다.
+     *
+     * @return {@code FAILED}로 바꾼 세션 수
+     */
     @Transactional
     public int failTimedOutSessions(LocalDateTime now) {
         LocalDateTime cutoff = now.minus(properties.analysisTimeout());
-        List<AnalysisTimedOutEvent> timedOut = jdbcTemplate.query(
+        List<TimedOut> timedOut = jdbcTemplate.query(
                 """
                 UPDATE interview_sessions SET status = 'FAILED'
                  WHERE status = 'ANALYZING' AND finished_at < ?
                 RETURNING idx, user_idx
                 """,
-                (rs, rowNum) -> new AnalysisTimedOutEvent(rs.getLong("idx"), rs.getLong("user_idx")),
+                (rs, rowNum) -> new TimedOut(rs.getLong("idx"), rs.getLong("user_idx")),
                 Timestamp.valueOf(cutoff));
-        timedOut.forEach(event -> {
-            log.warn("Analysis timed out, session marked FAILED. sessionId={}", event.sessionId());
-            eventPublisher.publishEvent(event);
+        timedOut.forEach(session -> {
+            log.warn("Analysis timed out, session marked FAILED. sessionId={}", session.sessionId());
+            outbox.save(
+                    KafkaTopics.REPORT_GENERATED,
+                    String.valueOf(session.userId()),
+                    ReportGeneratedPayload.failed(session.sessionId(), session.userId()));
         });
         return timedOut.size();
     }

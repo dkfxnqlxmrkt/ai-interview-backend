@@ -2,7 +2,7 @@
 
 backend(면접)·account·worker·notification·frontend가 주고받는 형식의 **기계 검증용 원본**이다. 내용의 원본은 Confluence AIS 스페이스 문서(3-2 REST·SSE API, 3-3 Kafka 이벤트)이고, 이 폴더는 그것을 JSON Schema(draft 2020-12)와 예시로 옮긴 것이다.
 
-- backend: `./gradlew build`(테스트)에서 이 폴더로 자기가 만드는 것(발행 이벤트, AI Worker 요청, 면접 REST 응답)과 받는 것(AI Worker 응답, `user.withdrawn`)을 검증한다. 계정 API 응답, SSE data, `report.generated` `COMPLETED`, 아직 쓰지 않는 `scoring.*`·`report.requested`·`report.finished`(AIS-106)는 만들거나 받지 않으므로 예시가 스키마에 맞는지만 확인한다.
+- backend: `./gradlew build`(테스트)에서 이 폴더로 자기가 만드는 것(발행 이벤트, AI Worker 요청, 면접 REST 응답)과 받는 것(AI Worker 응답, `user.withdrawn`, `scoring.finished`, `report.finished`)을 검증한다. 계정 API 응답과 SSE data는 만들거나 받지 않으므로 예시가 스키마에 맞는지만 확인한다.
 - account(`ai-interview-account`): 만드는 것(계정 REST 응답, 연락처 응답, `user.withdrawn`, 공통 오류 응답)을 검증한다.
 - notification(`ai-interview-notification`): 받는 것(`report.generated`, `user.withdrawn`, 연락처 응답)과 만드는 것(SSE data, 공통 오류 응답)을 검증한다.
 - account·worker·notification·frontend: CI에서 backend `develop`의 이 폴더를 sparse checkout해(`src/test/resources/contracts`) 같은 스키마로 검증한다. 폴더를 받지 못하면 CI가 실패해야 한다(건너뛰지 않음).
@@ -32,10 +32,10 @@ contracts/
 | `events/answer.submitted.schema.json` | Kafka `answer.submitted` 값 | backend → worker |
 | `events/interview.completed.schema.json` | Kafka `interview.completed` 값 | backend → worker |
 | `events/report.generated.schema.json` | Kafka `report.generated` 값 | worker·backend(분석 타임아웃 `FAILED`) → notification |
-| `events/scoring.requested.schema.json` | Kafka `scoring.requested` 값 (아직 발행하지 않음) | backend → worker |
-| `events/scoring.finished.schema.json` | Kafka `scoring.finished` 값 (아직 발행하지 않음) | worker → backend |
-| `events/report.requested.schema.json` | Kafka `report.requested` 값 (아직 발행하지 않음) | backend → worker |
-| `events/report.finished.schema.json` | Kafka `report.finished` 값 (아직 발행하지 않음) | worker → backend |
+| `events/scoring.requested.schema.json` | Kafka `scoring.requested` 값 (backend `app.interview.event-flow-enabled`를 켜면 `answer.submitted` 대신 발행) | backend → worker |
+| `events/scoring.finished.schema.json` | Kafka `scoring.finished` 값 | worker → backend |
+| `events/report.requested.schema.json` | Kafka `report.requested` 값 (backend `app.interview.event-flow-enabled`를 켜면 `interview.completed` 대신 발행) | backend → worker |
+| `events/report.finished.schema.json` | Kafka `report.finished` 값 | worker → backend |
 | `events/user.withdrawn.schema.json` | Kafka `user.withdrawn` 값 | account → backend, notification |
 | `ai-worker/questions-first.request/response` | `POST /ai/v1/questions/first` | backend → worker / worker → backend |
 | `ai-worker/questions-next.request/response` | `POST /ai/v1/questions/next` | backend → worker / worker → backend |

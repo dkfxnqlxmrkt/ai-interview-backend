@@ -8,7 +8,7 @@ AI 면접 시스템의 면접 서비스(Spring Boot) 레포지토리. 로그인�
 - Spring Web MVC, Data JPA, Validation, Actuator, Lombok, Jackson 3 (`tools.jackson.*`)
 - Spring Security 7: JWT Resource Server(RS256). 토큰은 계정 서비스가 발급하고, 공개키를 `${ACCOUNT_BASE_URL}/.well-known/jwks.json`에서 받아 확인한다
 - PostgreSQL + pgvector, Flyway 마이그레이션
-- Kafka(Spring Kafka): 도메인 이벤트를 커밋 후(AFTER_COMMIT) 발행(면접·분석 타임아웃). 계정 서비스가 보내는 `user.withdrawn`을 소비해 탈퇴한 회원의 면접 기록을 지운다
+- Kafka(Spring Kafka): 옛 채점 흐름의 도메인 이벤트는 커밋 후(AFTER_COMMIT), 새 채점·리포트 요청과 리포트 알림은 아웃박스로 발행. AI Worker의 채점·리포트 결과를 받아 저장하고, 계정 서비스가 보내는 `user.withdrawn`을 소비해 탈퇴한 회원의 면접 기록을 지운다
 
 ## 검증 명령
 
@@ -26,7 +26,7 @@ AI 면접 시스템의 면접 서비스(Spring Boot) 레포지토리. 로그인�
   - 통합 테스트는 `@IntegrationTest`(`support` 패키지)를 붙인다. Testcontainers + MockMvc + `test` 프로필(`application-test.yml`)이 적용되고, 같은 설정의 테스트끼리 컨텍스트를 재사용한다.
   - 계정 서비스는 `support/AccountStub`(WireMock)이 대신한다. JWKS를 내려주고 `TestUsers.login()`이 토큰을 만든다. 서명 키는 테스트 JVM마다 새로 만들고 커밋하지 않는다.
   - 테스트 데이터는 공유 DB에 남으므로 회원 번호는 `TestUsers`로 매번 다르게 만든다.
-  - 테스트에서는 주기 작업(`app.scheduling.enabled=false`)과 Kafka Consumer(`spring.kafka.listener.auto-startup=false`)를 끈다. 탈퇴 소식 수신부터 면접 삭제까지 실제로 돌려야 하는 테스트만 `@WithdrawalPipelineTest`(`support` 패키지, 별도 컨텍스트)로 켠다. 분석 타임아웃 로직은 서비스를 직접 호출해 테스트하고, 등록 여부는 `ApplicationContextRunner` 테스트로 확인한다.
+  - 테스트에서는 주기 작업(`app.scheduling.enabled=false`)과 Kafka Consumer(`spring.kafka.listener.auto-startup=false`)를 끈다. Consumer까지 실제로 돌려야 하는 테스트만 `support` 패키지의 `@WithdrawalPipelineTest`(새 채점 흐름 끔)나 `@EventFlowPipelineTest`(켬)로 켠다(각각 별도 컨텍스트). 아웃박스는 테스트가 `EventOutbox.publishPending()`을 직접 불러 보낸다. 분석 타임아웃 로직은 서비스를 직접 호출해 테스트하고, 등록 여부는 `ApplicationContextRunner` 테스트로 확인한다.
   - Kafka 토픽은 테스트끼리 공유하므로 메시지 키(테스트가 만든 sessionId·userId)로 걸러서 본다. (`support/KafkaTestRecords`)
 
 ### CI (GitHub Actions)
@@ -66,7 +66,7 @@ docker build -t ai-interview-backend:local .
 - 기능별 패키지: `{feature}/api`(컨트롤러·요청/응답), `{feature}/application`(서비스), `{feature}/domain`(엔티티·리포지토리)
   - `global/error`: `ErrorCode` + `BusinessException`을 던지면 `GlobalExceptionHandler`가 공통 에러 응답으로 변환
   - `global/trace`: `X-Trace-Id` → MDC `traceId`, `global/security`: Security·CORS 설정, 계정 서비스 공개키로 토큰 확인(`JwtDecoderConfig`. 5분마다 새로 받고, 받지 못할 때만 마지막 키를 1시간까지 더 쓴다. `app.account.*`)
-  - `global/kafka`: 토픽 선언(`KafkaTopics`), 공통 본문·헤더를 붙여 발행하는 `KafkaEventPublisher`, 브로커 확인까지 기다리는 `KafkaAckSender`. 토픽 16개(원본 7 + `.dlq` 8 + `user.withdrawn.retry`)를 이 레포가 선언한다. 그중 `scoring.*`·`report.requested`·`report.finished`는 선언만 하고 아직 쓰지 않는다(AIS-106). `user.withdrawn`은 계정 서비스가 선언한다
+  - `global/kafka`: 토픽 선언(`KafkaTopics`), 공통 본문·헤더를 붙여 발행하는 `KafkaEventPublisher`, 브로커 확인까지 기다리는 `KafkaAckSender`, 업무 트랜잭션과 함께 저장해 1초마다 보내는 `EventOutbox`(`event_outbox` 테이블). 토픽 16개(원본 7 + `.dlq` 8 + `user.withdrawn.retry`)를 이 레포가 선언한다. `user.withdrawn`은 계정 서비스가 선언한다
   - `global/config`: 스케줄링(`app.scheduling.enabled`)
 
 ## 개발 규칙
@@ -77,11 +77,15 @@ docker build -t ai-interview-backend:local .
 - `open-in-view: false` — 지연 로딩은 트랜잭션(서비스 계층) 안에서 처리한다.
 
 ### Kafka
-- Kafka 발행은 도메인 이벤트(`publishEvent`) → `@TransactionalEventListener(AFTER_COMMIT)` → `KafkaEventPublisher` 순서로 한다. 도메인 이벤트는 `@Transactional` 메서드 안에서 발행해야 리스너가 실행된다.
+- 새 채점 흐름(설계 문서 3-3의 7장)은 `app.interview.event-flow-enabled`(환경변수 `INTERVIEW_EVENT_FLOW_ENABLED`, 기본 `false`)로 켠다. 켜면 `answer.submitted`·`interview.completed` 대신 `scoring.requested`·`report.requested`를 보낸다. 결과 Consumer와 아웃박스 발행은 끈 상태에서도 돈다.
+- `scoring.requested`·`report.requested`·`report.generated`는 `EventOutbox.save`로 업무 트랜잭션 안에서 저장한다. 세션 행을 잠근 트랜잭션에서만 저장해야 탈퇴 처리가 남은 행까지 지운다. 같은 메시지가 두 번 나갈 수 있다(`eventId`·본문은 같다).
+- `answer.submitted`·`interview.completed` 발행은 도메인 이벤트(`publishEvent`) → `@TransactionalEventListener(AFTER_COMMIT)` → `KafkaEventPublisher` 순서로 한다. 도메인 이벤트는 `@Transactional` 메서드 안에서 발행해야 리스너가 실행된다.
 - `KafkaTemplate.send().get()`으로 기다리지 않고, 발행 실패는 예외 대신 `ERROR` 로그로만 남긴다. (커밋 후 예외를 던지면 API가 500으로 응답한다)
 - 메시지 형식(본문·헤더·키)은 설계 문서 3-3 2장을 따른다.
 - `user.withdrawn`은 계정 서비스가 선언·발행한다. 토픽이 아직 없어도 앱은 뜨고, 생기면 처음부터 읽는다. 처리에 실패한 메시지를 같은 파티션 번호로 옮기므로 파티션 수(3)가 계정 서비스와 같아야 한다.
-- Consumer는 `interview`의 `UserWithdrawnConsumer` 하나다(그룹 `interview-withdrawal`, `interview-withdrawal-retry`). 실패하면 `user.withdrawn.retry` → `user.withdrawn.dlq`로 옮긴다. DLQ 수동 처리는 `docs/withdrawal-dlq.md`.
+- Consumer는 `interview` 패키지에 둘이다. 오류 처리가 서로 달라 컨테이너 팩토리를 나눈다. `CommonErrorHandler` 빈은 탈퇴 전용 하나만 둔다(둘이면 Boot가 어느 것도 적용하지 않는다).
+  - `UserWithdrawnConsumer`(그룹 `interview-withdrawal`, `interview-withdrawal-retry`): 실패하면 `user.withdrawn.retry` → `user.withdrawn.dlq`로 옮긴다. DLQ 수동 처리는 `docs/withdrawal-dlq.md`.
+  - `AnalysisResultConsumer`(그룹 `interview-scoring-result`, `interview-report-result`): 형식 오류는 바로, 그 밖의 오류는 1·2·4초 뒤 재시도하고, 기다리면 풀리는 DB 오류는 10분(`app.interview.result-retry`)까지 재시도한 뒤 `<원본>.dlq`로 옮긴다. 결과는 여러 번 처리해도 같으므로 원인을 고친 뒤 DLQ의 메시지를 원래 토픽에 그대로 다시 넣으면 된다.
 - 회원 정보는 이 DB에 없다. `interview_sessions.user_idx`는 토큰의 `sub`(회원 번호)이고 외래 키가 없다. 면접 시작은 `withdrawn_users`로 탈퇴한 회원을 막는다(`404 USER_NOT_FOUND`). 계정 서비스에 회원을 물어보지 않는다.
 - DB의 `processed_events` 테이블은 AI Worker가 멱등성 기록에 쓰므로 지우지 않는다.
 

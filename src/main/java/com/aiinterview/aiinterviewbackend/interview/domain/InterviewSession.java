@@ -18,8 +18,8 @@ import org.hibernate.annotations.DynamicUpdate;
 /**
  * 면접 세션. 상태 전이 규칙은 설계 문서 3-3의 4-2·4-3을 따른다.
  *
- * <p>{@code COMPLETED}·{@code completed_at}은 AI Worker가 기록하므로 읽기 전용으로 매핑한다. 상태 변경은 세션 행을 잠근 뒤에 하므로
- * 그 사이 AI Worker가 같은 행을 바꾸지 못한다. {@link DynamicUpdate}로 바뀐 컬럼만 갱신한다.
+ * <p>{@code COMPLETED}·{@code completed_at}은 옛 방식의 AI Worker나 {@code AnalysisResultService}가 SQL로 기록하므로 읽기 전용으로
+ * 매핑한다. 상태 변경은 세션 행을 잠근 뒤에 하므로 그 사이 AI Worker가 같은 행을 바꾸지 못한다. {@link DynamicUpdate}로 바뀐 컬럼만 갱신한다.
  */
 @Entity
 @DynamicUpdate
@@ -54,7 +54,7 @@ public class InterviewSession {
     @Column(name = "finished_at")
     private LocalDateTime finishedAt;
 
-    /** AI Worker가 리포트를 저장할 때 기록한다. */
+    /** 리포트를 저장할 때 SQL로 기록한다. */
     @Column(name = "completed_at", insertable = false, updatable = false)
     private LocalDateTime completedAt;
 

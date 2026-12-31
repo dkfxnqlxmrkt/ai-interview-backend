@@ -23,8 +23,13 @@ public record EventEnvelope<T>(String eventId, String traceId, String eventType,
 
     /** 지금 일어난 이벤트. {@code traceId}는 현재 요청의 값이고 {@code eventId}는 새로 만든다. */
     public static <T> EventEnvelope<T> now(String eventType, T payload) {
+        return now(UUID.randomUUID(), eventType, payload);
+    }
+
+    /** {@code eventId}를 DB에도 적어야 해서 먼저 만든 이벤트 */
+    public static <T> EventEnvelope<T> now(UUID eventId, String eventType, T payload) {
         return new EventEnvelope<>(
-                UUID.randomUUID().toString(),
+                eventId.toString(),
                 TraceIdFilter.currentTraceId(),
                 eventType,
                 OffsetDateTime.now(ZONE).truncatedTo(ChronoUnit.MILLIS),
