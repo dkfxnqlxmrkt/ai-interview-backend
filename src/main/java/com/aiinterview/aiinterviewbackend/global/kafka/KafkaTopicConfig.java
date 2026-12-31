@@ -10,7 +10,7 @@ import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.kafka.core.KafkaAdmin;
 
 /**
- * 원본 토픽 3개와 각각의 {@code .dlq} 토픽, 이 서비스가 탈퇴 소식 처리에 쓰는 {@code user.withdrawn.retry}·{@code .dlq}를 선언한다
+ * 원본 토픽 7개와 각각의 {@code .dlq} 토픽, 이 서비스가 탈퇴 소식 처리에 쓰는 {@code user.withdrawn.retry}·{@code .dlq}를 선언한다
  * (설계 문서 3-3의 1장). {@code user.withdrawn}은 계정 서비스가 선언한다.
  *
  * <p>브로커 자동 생성에 의존하지 않는다. 애플리케이션이 뜰 때 {@link KafkaAdmin}이 없는 토픽을 만들고, 있는 토픽은 여기에 적은

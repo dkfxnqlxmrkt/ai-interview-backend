@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.kafka.core.KafkaAdmin;
 
-/** 애플리케이션이 뜰 때 토픽 8개(원본 3 + {@code .dlq} 4 + {@code user.withdrawn.retry})만 파티션 3, 복제 1로 만들어지는지 확인한다 (설계 문서 3-3의 1장). */
+/** 애플리케이션이 뜰 때 토픽 16개(원본 7 + {@code .dlq} 8 + {@code user.withdrawn.retry})만 파티션 3, 복제 1로 만들어지는지 확인한다 (설계 문서 3-3의 1장). */
 @IntegrationTest
 class KafkaTopicIntegrationTest {
 
@@ -24,7 +24,7 @@ class KafkaTopicIntegrationTest {
     KafkaAdmin kafkaAdmin;
 
     @Test
-    void user_withdrawn을_뺀_토픽_8개를_파티션_3개로_만든다() throws Exception {
+    void user_withdrawn을_뺀_토픽_16개를_파티션_3개로_만든다() throws Exception {
         List<String> declared = List.of(
                 "answer.submitted",
                 "answer.submitted.dlq",
@@ -32,6 +32,14 @@ class KafkaTopicIntegrationTest {
                 "interview.completed.dlq",
                 "report.generated",
                 "report.generated.dlq",
+                "scoring.requested",
+                "scoring.requested.dlq",
+                "scoring.finished",
+                "scoring.finished.dlq",
+                "report.requested",
+                "report.requested.dlq",
+                "report.finished",
+                "report.finished.dlq",
                 "user.withdrawn.retry",
                 "user.withdrawn.dlq");
 

@@ -11,6 +11,12 @@ public final class KafkaTopics {
     public static final String INTERVIEW_COMPLETED = "interview.completed";
     public static final String REPORT_GENERATED = "report.generated";
 
+    // 채점·리포트의 요청과 결과 (설계 문서 3-3의 7장). 선언만 하고 아직 보내거나 받지 않는다.
+    public static final String SCORING_REQUESTED = "scoring.requested";
+    public static final String SCORING_FINISHED = "scoring.finished";
+    public static final String REPORT_REQUESTED = "report.requested";
+    public static final String REPORT_FINISHED = "report.finished";
+
     /** 계정 서비스가 선언하고 발행한다. 이 서비스는 읽기만 한다. */
     public static final String USER_WITHDRAWN = "user.withdrawn";
 
@@ -20,7 +26,14 @@ public final class KafkaTopics {
     public static final String DLQ_SUFFIX = ".dlq";
 
     /** 이 서비스가 선언하는 원본 토픽. {@link KafkaTopicConfig}가 각각의 {@code .dlq} 토픽과 함께 선언한다. */
-    public static final List<String> SOURCE_TOPICS = List.of(ANSWER_SUBMITTED, INTERVIEW_COMPLETED, REPORT_GENERATED);
+    public static final List<String> SOURCE_TOPICS = List.of(
+            ANSWER_SUBMITTED,
+            INTERVIEW_COMPLETED,
+            REPORT_GENERATED,
+            SCORING_REQUESTED,
+            SCORING_FINISHED,
+            REPORT_REQUESTED,
+            REPORT_FINISHED);
 
     private KafkaTopics() {}
 
