@@ -3,15 +3,12 @@ package com.aiinterview.aiinterviewbackend.interview.application;
 import com.aiinterview.aiinterviewbackend.global.api.PageResponse;
 import com.aiinterview.aiinterviewbackend.global.error.BusinessException;
 import com.aiinterview.aiinterviewbackend.global.error.ErrorCode;
-import com.aiinterview.aiinterviewbackend.interview.domain.IdealAnswerSummary;
 import com.aiinterview.aiinterviewbackend.interview.domain.InterviewQaLogRepository;
 import com.aiinterview.aiinterviewbackend.interview.domain.InterviewReport;
 import com.aiinterview.aiinterviewbackend.interview.domain.InterviewReportRepository;
 import com.aiinterview.aiinterviewbackend.interview.domain.InterviewSession;
 import com.aiinterview.aiinterviewbackend.interview.domain.InterviewSessionRepository;
 import java.time.LocalDateTime;
-import java.util.Map;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -48,11 +45,7 @@ public class InterviewQueryService {
         InterviewReport report = reportRepository
                 .findBySessionId(sessionId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.REPORT_NOT_READY));
-        Map<Long, String> idealAnswerSummaries = qaLogRepository.findIdealAnswerSummaries(sessionId).stream()
-                .filter(summary -> summary.getAnswerSummary() != null)
-                .collect(Collectors.toMap(IdealAnswerSummary::getQaLogId, IdealAnswerSummary::getAnswerSummary));
-        return ReportResponse.of(
-                report, qaLogRepository.findBySessionIdOrderByStepAsc(sessionId), idealAnswerSummaries);
+        return ReportResponse.of(report, qaLogRepository.findBySessionIdOrderByStepAsc(sessionId));
     }
 
     private InterviewSession findSession(Long userId, Long sessionId) {
