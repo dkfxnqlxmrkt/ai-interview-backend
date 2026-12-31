@@ -189,6 +189,11 @@ public class AnalysisResultService {
             log.info("Outdated report failure ignored. sessionId={}, requestId={}", session.id(), requestId);
             return;
         }
+        // AI Worker가 같은 요청을 다시 처리하면 성공한 뒤에 같은 번호의 실패가 올 수 있다.
+        if (reportExists(session.id())) {
+            log.info("Report failure ignored, report already exists. sessionId={}", session.id());
+            return;
+        }
         log.warn("Report generation failed. sessionId={}", session.id());
         jdbcTemplate.update("UPDATE interview_sessions SET report_request_id = NULL WHERE idx = ?", session.id());
         failSession(session);
