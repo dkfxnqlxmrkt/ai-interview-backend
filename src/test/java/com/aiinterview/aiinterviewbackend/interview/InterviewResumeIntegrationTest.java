@@ -147,7 +147,7 @@ class InterviewResumeIntegrationTest {
         ageSession(ONE_DAY);
 
         assertThatThrownBy(() -> txService.appendQuestion(
-                        user.id(), sessionId, 2, new GeneratedQuestion(QuestionType.MAIN, "다음 질문입니다.", null), 5))
+                        user.id(), sessionId, 2, new GeneratedQuestion(QuestionType.MAIN, "다음 질문입니다.", null, null), 5))
                 .isInstanceOfSatisfying(
                         BusinessException.class,
                         ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INVALID_SESSION_STATUS));

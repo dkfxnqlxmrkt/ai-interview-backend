@@ -66,12 +66,14 @@ class AiWorkerClientTest {
     void 질문을_받고_traceId를_헤더로_전달한다() {
         MDC.put(TraceIdFilter.MDC_KEY, "trace-abc");
         server.stubFor(post(PATH).willReturn(okJson("""
-                        {"questionType": "MAIN", "questionText": "자기소개를 해 주세요.", "knowledgeId": 8812}
+                        {"questionType": "MAIN", "questionText": "자기소개를 해 주세요.", "knowledgeId": 8812,
+                         "idealAnswerSummary": "강점을 사례로 설명한다."}
                         """)));
 
         GeneratedQuestion question = client.firstQuestion(REQUEST);
 
-        assertThat(question).isEqualTo(new GeneratedQuestion(QuestionType.MAIN, "자기소개를 해 주세요.", 8812L));
+        assertThat(question)
+                .isEqualTo(new GeneratedQuestion(QuestionType.MAIN, "자기소개를 해 주세요.", 8812L, "강점을 사례로 설명한다."));
         server.verify(postRequestedFor(urlEqualTo(PATH))
                 .withHeader(TraceIdFilter.HEADER, equalTo("trace-abc"))
                 .withRequestBody(equalToJson("""

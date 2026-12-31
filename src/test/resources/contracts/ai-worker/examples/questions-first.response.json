@@ -1,5 +1,6 @@
 {
   "questionType": "MAIN",
   "questionText": "대용량 트래픽을 처리했던 경험을 말씀해 주세요.",
-  "knowledgeId": 8812
+  "knowledgeId": 8812,
+  "idealAnswerSummary": "병목 지점 파악 → 캐시·비동기 처리 → 수치로 효과 검증"
 }

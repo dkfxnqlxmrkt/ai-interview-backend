@@ -133,10 +133,12 @@ class AiWorkerContractTest {
     private static void assertParsed(GeneratedQuestion question, String example) {
         JsonNode expected = JSON.readTree(example);
         JsonNode knowledgeId = expected.get("knowledgeId");
+        JsonNode idealAnswerSummary = expected.get("idealAnswerSummary");
         assertThat(question)
                 .isEqualTo(new GeneratedQuestion(
                         QuestionType.valueOf(expected.get("questionType").asString()),
                         expected.get("questionText").asString(),
-                        knowledgeId.isNull() ? null : knowledgeId.asLong()));
+                        knowledgeId.isNull() ? null : knowledgeId.asLong(),
+                        idealAnswerSummary.isNull() ? null : idealAnswerSummary.asString()));
     }
 }

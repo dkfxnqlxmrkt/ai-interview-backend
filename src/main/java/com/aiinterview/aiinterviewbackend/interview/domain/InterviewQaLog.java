@@ -52,6 +52,10 @@ public class InterviewQaLog {
     @Column(name = "knowledge_idx", updatable = false)
     private Long knowledgeId;
 
+    /** 출제할 때 AI Worker에서 받은 모범 답안 요약. 지식 데이터가 바뀌어도 고치지 않는다. 없으면 null */
+    @Column(name = "ideal_answer_summary", updatable = false)
+    private String idealAnswerSummary;
+
     /** null이면 미답변, 빈 문자열이면 무응답으로 제출 */
     @Column(name = "answer_text")
     private String answerText;
@@ -77,20 +81,32 @@ public class InterviewQaLog {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    private InterviewQaLog(Long sessionId, int step, QuestionType questionType, String questionText, Long knowledgeId) {
+    private InterviewQaLog(
+            Long sessionId,
+            int step,
+            QuestionType questionType,
+            String questionText,
+            Long knowledgeId,
+            String idealAnswerSummary) {
         this.sessionId = sessionId;
         this.step = step;
         this.questionType = questionType;
         this.questionText = questionText;
         this.questionWordCount = countWords(questionText);
         this.knowledgeId = knowledgeId;
+        this.idealAnswerSummary = idealAnswerSummary;
         this.analysisStatus = AnalysisStatus.PENDING;
         this.createdAt = LocalDateTime.now();
     }
 
     public static InterviewQaLog question(
-            Long sessionId, int step, QuestionType questionType, String questionText, Long knowledgeId) {
-        return new InterviewQaLog(sessionId, step, questionType, questionText, knowledgeId);
+            Long sessionId,
+            int step,
+            QuestionType questionType,
+            String questionText,
+            Long knowledgeId,
+            String idealAnswerSummary) {
+        return new InterviewQaLog(sessionId, step, questionType, questionText, knowledgeId, idealAnswerSummary);
     }
 
     public boolean isAnswered() {
