@@ -294,6 +294,41 @@ class AnalysisEventFlowIntegrationTest extends AnalysisFlowTestSupport {
         assertThat(sessionStatus()).isEqualTo("COMPLETED");
     }
 
+    @Test
+    void 성공_뒤에_같은_요청_번호의_실패가_오면_무시한다() {
+        answerQuestions(2);
+        finish();
+        clearOutbox();
+
+        // 1번은 종료 전에, 2번은 종료하며 보낸 요청이다.
+        for (int step = 1; step <= 2; step++) {
+            UUID scoringRequest = scoringRequestId(step);
+            saveScoring(step, scoringRequest, 80.0);
+            saveScoring(step, scoringRequest, null);
+            assertThat(score(step)).isEqualTo(80);
+            assertThat(analysisStatus(step)).isEqualTo("COMPLETED");
+            assertThat(scoringRequestId(step)).isEqualTo(scoringRequest);
+        }
+        assertThat(sessionStatus()).isEqualTo("ANALYZING");
+        assertThat(pendingScoringRequests()).isEmpty();
+        assertThat(pendingReportRequests()).hasSize(1);
+        assertThat(pendingNotifications()).isEmpty();
+
+        UUID reportRequest = reportRequestId();
+        saveReport(reportRequest, true);
+        saveReport(reportRequest, false);
+
+        assertThat(sessionStatus()).isEqualTo("COMPLETED");
+        assertThat(reports()).isEqualTo(1);
+        assertThat(reportRequestId()).isEqualTo(reportRequest);
+        assertThat(pendingReportRequests()).hasSize(1);
+        assertThat(pendingNotifications())
+                .singleElement()
+                .satisfies(message -> assertThat(
+                                message.get("payload").get("status").asString())
+                        .isEqualTo("COMPLETED"));
+    }
+
     // ---------- 3. Kafka 중단 ----------
 
     @Test
