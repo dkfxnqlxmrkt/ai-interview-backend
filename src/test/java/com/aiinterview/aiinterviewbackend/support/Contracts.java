@@ -30,6 +30,10 @@ public final class Contracts {
     public static final String INTERVIEW_COMPLETED = "events/interview.completed.schema.json";
     public static final String REPORT_GENERATED = "events/report.generated.schema.json";
     public static final String USER_WITHDRAWN = "events/user.withdrawn.schema.json";
+    public static final String SCORING_REQUESTED = "events/scoring.requested.schema.json";
+    public static final String SCORING_FINISHED = "events/scoring.finished.schema.json";
+    public static final String REPORT_REQUESTED = "events/report.requested.schema.json";
+    public static final String REPORT_FINISHED = "events/report.finished.schema.json";
     public static final String AI_FIRST_REQUEST = "ai-worker/questions-first.request.schema.json";
     public static final String AI_FIRST_RESPONSE = "ai-worker/questions-first.response.schema.json";
     public static final String AI_NEXT_REQUEST = "ai-worker/questions-next.request.schema.json";

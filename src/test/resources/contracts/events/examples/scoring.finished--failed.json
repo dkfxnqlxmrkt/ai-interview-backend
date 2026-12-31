@@ -1,0 +1,17 @@
+{
+  "eventId": "aa0e8400-e29b-41d4-a716-446655440005",
+  "traceId": "9f8e7d6c5b4a3210",
+  "eventType": "SCORING_FINISHED",
+  "occurredAt": "2026-12-03T11:40:00.000+09:00",
+  "payload": {
+    "sessionId": 1024,
+    "qaLogId": 5012,
+    "requestId": "aa0e8400-e29b-41d4-a716-446655440001",
+    "status": "FAILED",
+    "score": null,
+    "feedback": null,
+    "summary": null,
+    "intents": null,
+    "emotions": null
+  }
+}

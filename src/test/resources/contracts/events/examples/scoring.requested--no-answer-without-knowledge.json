@@ -1,0 +1,15 @@
+{
+  "eventId": "aa0e8400-e29b-41d4-a716-446655440002",
+  "traceId": "9f8e7d6c5b4a3210",
+  "eventType": "SCORING_REQUESTED",
+  "occurredAt": "2026-12-03T11:32:00.000+09:00",
+  "payload": {
+    "sessionId": 1024,
+    "qaLogId": 5013,
+    "occupation": "ICT",
+    "experience": "EXPERIENCED",
+    "questionText": "그때 병목의 원인은 무엇이었나요?",
+    "answerText": "",
+    "knowledgeId": null
+  }
+}

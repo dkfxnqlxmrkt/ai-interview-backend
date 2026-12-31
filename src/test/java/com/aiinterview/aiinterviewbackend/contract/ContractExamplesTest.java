@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -121,6 +122,75 @@ class ContractExamplesTest {
         ((ObjectNode) event.get("payload")).putNull("reportId");
 
         assertThat(Contracts.validate(Contracts.REPORT_GENERATED, event.toString()))
+                .isNotEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "scoring.finished, score",
+        "scoring.finished, feedback",
+        "scoring.finished, summary",
+        "scoring.finished, intents",
+        "scoring.finished, emotions",
+        "report.finished, categoryScores",
+        "report.finished, overallFeedback",
+        "report.finished, strengths",
+        "report.finished, weaknesses"
+    })
+    void 결과_값이_하나라도_FAILED에_있거나_COMPLETED에_없으면_위반이다(String topic, String field) {
+        ObjectNode completed = example("events/examples/" + topic + "--completed.json");
+        ObjectNode failed = example("events/examples/" + topic + "--failed.json");
+        ObjectNode completedPayload = (ObjectNode) completed.get("payload");
+        ((ObjectNode) failed.get("payload")).set(field, completedPayload.get(field));
+        completedPayload.putNull(field);
+
+        String schema = "events/" + topic + ".schema.json";
+        assertThat(Contracts.validate(schema, failed.toString())).isNotEmpty();
+        assertThat(Contracts.validate(schema, completed.toString())).isNotEmpty();
+
+        // 값이 없어도 키는 있어야 한다.
+        ((ObjectNode) failed.get("payload")).remove(field);
+        assertThat(Contracts.validate(schema, failed.toString()))
+                .anySatisfy(error -> assertThat(error).contains(field));
+    }
+
+    @Test
+    void scoring_requested는_knowledgeId가_null이어도_키는_있어야_한다() {
+        ObjectNode event = example("events/examples/scoring.requested--no-answer-without-knowledge.json");
+        ((ObjectNode) event.get("payload")).remove("knowledgeId");
+
+        assertThat(Contracts.validate(Contracts.SCORING_REQUESTED, event.toString()))
+                .anySatisfy(error -> assertThat(error).contains("knowledgeId"));
+    }
+
+    @Test
+    void scoring_finished의_태그_분류가_허용_값이_아니면_위반이다() {
+        ObjectNode event = example("events/examples/scoring.finished--completed.json");
+        ((ObjectNode) event.get("payload").get("intents").get(0)).put("category", "neutral");
+
+        assertThat(Contracts.validate(Contracts.SCORING_FINISHED, event.toString()))
+                .isNotEmpty();
+    }
+
+    @Test
+    void report_requested에_문항이_없거나_점수가_없으면_위반이다() {
+        ObjectNode unscored = example("events/examples/report.requested.json");
+        ((ObjectNode) unscored.get("payload").get("items").get(0)).putNull("score");
+        ObjectNode empty = example("events/examples/report.requested.json");
+        ((ObjectNode) empty.get("payload")).putArray("items");
+
+        assertThat(Contracts.validate(Contracts.REPORT_REQUESTED, unscored.toString()))
+                .isNotEmpty();
+        assertThat(Contracts.validate(Contracts.REPORT_REQUESTED, empty.toString()))
+                .isNotEmpty();
+    }
+
+    @Test
+    void report_finished의_범주_점수가_100을_넘으면_위반이다() {
+        ObjectNode event = example("events/examples/report.finished--completed.json");
+        ((ObjectNode) event.get("payload").get("categoryScores")).put("logic", 100.5);
+
+        assertThat(Contracts.validate(Contracts.REPORT_FINISHED, event.toString()))
                 .isNotEmpty();
     }
 

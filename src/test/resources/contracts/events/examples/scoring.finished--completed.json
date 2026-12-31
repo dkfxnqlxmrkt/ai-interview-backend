@@ -1,0 +1,29 @@
+{
+  "eventId": "aa0e8400-e29b-41d4-a716-446655440003",
+  "traceId": "9f8e7d6c5b4a3210",
+  "eventType": "SCORING_FINISHED",
+  "occurredAt": "2026-12-03T11:30:25.000+09:00",
+  "payload": {
+    "sessionId": 1024,
+    "qaLogId": 5012,
+    "requestId": "aa0e8400-e29b-41d4-a716-446655440001",
+    "status": "COMPLETED",
+    "score": 82.0,
+    "feedback": "장애 상황과 대응을 구체적으로 설명했습니다. 결과를 수치로 덧붙이면 더 좋습니다.",
+    "summary": "ACK 제어와 DLQ 분리로 메시지 유실을 막은 경험",
+    "intents": [
+      {
+        "text": "ActiveMQ Consumer 장애 시 ACK 제어와 DLQ 분리로 유실을 막았습니다.",
+        "expression": "",
+        "category": "technology"
+      }
+    ],
+    "emotions": [
+      {
+        "text": "ActiveMQ Consumer 장애 시 ACK 제어와 DLQ 분리로 유실을 막았습니다.",
+        "expression": "",
+        "category": "neutral"
+      }
+    ]
+  }
+}
