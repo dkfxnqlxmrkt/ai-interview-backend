@@ -72,7 +72,7 @@ class WithdrawnUserConcurrencyIntegrationTest {
 
     private void startInterview() {
         interviewTxService.createSession(
-                userId, Occupation.ICT, Experience.NEW, new GeneratedQuestion(QuestionType.MAIN, "질문", null), 5);
+                userId, Occupation.ICT, Experience.NEW, new GeneratedQuestion(QuestionType.MAIN, "질문", null, null), 5);
     }
 
     /** 다른 스레드가 이 회원의 잠금을 기다릴 때까지 본다. bigint 키는 {@code pg_locks}의 classid(상위 32비트)·objid(하위 32비트)에 나뉜다. */

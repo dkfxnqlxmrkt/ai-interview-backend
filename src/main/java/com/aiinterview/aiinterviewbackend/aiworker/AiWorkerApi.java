@@ -26,6 +26,12 @@ public final class AiWorkerApi {
     /** 이전 문답. {@code answerText}가 빈 문자열이면 무응답 */
     public record QaHistoryItem(int step, QuestionType questionType, String questionText, String answerText) {}
 
-    /** 질문 응답. {@code knowledgeId}는 근거가 된 {@code interview_knowledge.idx} (없으면 null) */
-    public record GeneratedQuestion(QuestionType questionType, String questionText, Long knowledgeId) {}
+    /**
+     * 질문 응답.
+     *
+     * @param knowledgeId 근거가 된 {@code interview_knowledge.idx}. 없으면 null
+     * @param idealAnswerSummary 근거 지식의 모범 답안 요약. 없거나 응답에 필드가 없으면 null
+     */
+    public record GeneratedQuestion(
+            QuestionType questionType, String questionText, Long knowledgeId, String idealAnswerSummary) {}
 }

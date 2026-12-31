@@ -47,7 +47,12 @@ public class InterviewTxService {
         withdrawnUserService.requireNotWithdrawn(userId);
         InterviewSession session = sessionRepository.save(InterviewSession.start(userId, occupation, experience));
         InterviewQaLog firstQuestion = qaLogRepository.save(InterviewQaLog.question(
-                session.getId(), 1, question.questionType(), question.questionText(), question.knowledgeId()));
+                session.getId(),
+                1,
+                question.questionType(),
+                question.questionText(),
+                question.knowledgeId(),
+                question.idealAnswerSummary()));
         return SessionCreatedResponse.of(session, firstQuestion, maxQuestions);
     }
 
@@ -94,7 +99,12 @@ public class InterviewTxService {
             throw new BusinessException(ErrorCode.PREVIOUS_ANSWER_REQUIRED);
         }
         InterviewQaLog saved = qaLogRepository.save(InterviewQaLog.question(
-                sessionId, nextStep, question.questionType(), question.questionText(), question.knowledgeId()));
+                sessionId,
+                nextStep,
+                question.questionType(),
+                question.questionText(),
+                question.knowledgeId(),
+                question.idealAnswerSummary()));
         return QuestionResponse.from(saved);
     }
 

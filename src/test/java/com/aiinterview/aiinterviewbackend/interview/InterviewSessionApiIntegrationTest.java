@@ -30,6 +30,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -93,13 +95,14 @@ class InterviewSessionApiIntegrationTest {
                 .withRequestBody(equalToJson(
                         "{\"occupation\": \"ICT\", \"experience\": \"EXPERIENCED\", \"previousQuestions\": []}")));
         Map<String, Object> qaLog = jdbcTemplate.queryForMap(
-                "SELECT step, question_type, knowledge_idx, analysis_status, answer_text FROM interview_qa_logs"
-                        + " WHERE session_idx = ?",
+                "SELECT step, question_type, knowledge_idx, ideal_answer_summary, analysis_status, answer_text"
+                        + " FROM interview_qa_logs WHERE session_idx = ?",
                 latestSessionId());
         assertThat(qaLog)
                 .containsEntry("step", 1)
                 .containsEntry("question_type", "MAIN")
                 .containsEntry("knowledge_idx", 8812L)
+                .containsEntry("ideal_answer_summary", "병목 지점을 수치로 설명한다.")
                 .containsEntry("analysis_status", "PENDING")
                 .containsEntry("answer_text", null);
     }
@@ -158,7 +161,8 @@ class InterviewSessionApiIntegrationTest {
         long sessionId = startSession();
         answer(sessionId, 1, "Kafka로 비동기 처리했습니다.");
         aiWorker.stubFor(WireMock.post(NEXT_QUESTION).willReturn(okJson("""
-                        {"questionType": "FOLLOW_UP", "questionText": "그때 병목의 원인은 무엇이었나요?", "knowledgeId": 8812}
+                        {"questionType": "FOLLOW_UP", "questionText": "그때 병목의 원인은 무엇이었나요?", "knowledgeId": 8812,
+                         "idealAnswerSummary": "원인을 지표로 좁혀 간다."}
                         """)));
 
         nextQuestion(sessionId)
@@ -183,7 +187,24 @@ class InterviewSessionApiIntegrationTest {
                           "previousQuestions": []
                         }
                         """.formatted(sessionId))));
-        assertThat(qaLogCount(sessionId)).isEqualTo(2);
+        assertThat(idealAnswerSummaries(sessionId)).containsExactly("병목 지점을 수치로 설명한다.", "원인을 지표로 좁혀 간다.");
+    }
+
+    /** 필드가 없는 응답은 모범 답안 요약을 보내기 전 버전의 AI Worker가 보낸다. */
+    @ParameterizedTest
+    @ValueSource(strings = {"", ", \"idealAnswerSummary\": null"})
+    void 모범_답안_요약이_null이거나_필드가_없으면_null로_저장한다(String summaryField) throws Exception {
+        String question =
+                "{\"questionType\": \"MAIN\", \"questionText\": \"질문입니다.\", \"knowledgeId\": 8812" + summaryField + "}";
+        aiWorker.stubFor(WireMock.post(FIRST_QUESTION).willReturn(okJson(question)));
+        aiWorker.stubFor(WireMock.post(NEXT_QUESTION).willReturn(okJson(question)));
+
+        createSession(Map.of("occupation", "ICT", "experience", "NEW")).andExpect(status().isCreated());
+        long sessionId = latestSessionId();
+        answer(sessionId, 1, "답변입니다.");
+        nextQuestion(sessionId).andExpect(status().isOk());
+
+        assertThat(idealAnswerSummaries(sessionId)).containsExactly(null, null);
     }
 
     @Test
@@ -390,7 +411,8 @@ class InterviewSessionApiIntegrationTest {
 
     private void stubFirstQuestion() {
         aiWorker.stubFor(WireMock.post(FIRST_QUESTION).willReturn(okJson("""
-                        {"questionType": "MAIN", "questionText": "대용량 트래픽을 처리했던 경험을 말씀해 주세요.", "knowledgeId": 8812}
+                        {"questionType": "MAIN", "questionText": "대용량 트래픽을 처리했던 경험을 말씀해 주세요.", "knowledgeId": 8812,
+                         "idealAnswerSummary": "병목 지점을 수치로 설명한다."}
                         """)));
     }
 
@@ -407,6 +429,13 @@ class InterviewSessionApiIntegrationTest {
                 .getResponse()
                 .getContentAsString();
         return jsonMapper.readTree(body).get("sessionId").asLong();
+    }
+
+    private List<String> idealAnswerSummaries(long sessionId) {
+        return jdbcTemplate.queryForList(
+                "SELECT ideal_answer_summary FROM interview_qa_logs WHERE session_idx = ? ORDER BY step",
+                String.class,
+                sessionId);
     }
 
     /** 다음 질문 검증만 보기 위해 답변 제출 API를 거치지 않고 DB에 직접 기록한다. */

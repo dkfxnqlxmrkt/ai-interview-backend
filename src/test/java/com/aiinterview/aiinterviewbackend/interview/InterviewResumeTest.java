@@ -41,7 +41,7 @@ class InterviewResumeTest {
     @ParameterizedTest
     @CsvSource({"-5000, 90", "0, 90", "1, 90", "43000, 47", "89999, 1", "90000, 0", "3600000, 0"})
     void 남은_답변_시간은_올림한_초이고_0과_제한_사이다(long elapsedMillis, int expected) {
-        InterviewQaLog qaLog = InterviewQaLog.question(1L, 1, QuestionType.MAIN, "질문", null);
+        InterviewQaLog qaLog = InterviewQaLog.question(1L, 1, QuestionType.MAIN, "질문", null, null);
         LocalDateTime now = qaLog.getCreatedAt().plus(Duration.ofMillis(elapsedMillis));
 
         assertThat(qaLog.answerRemainingSec(now, Duration.ofSeconds(90))).isEqualTo(expected);

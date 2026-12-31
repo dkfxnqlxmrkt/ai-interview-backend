@@ -150,7 +150,7 @@ class InterviewReportMappingIntegrationTest {
     @Test
     void 새_문항을_저장할_때_AI_분석_컬럼은_쓰지_않는다() {
         InterviewQaLog saved =
-                qaLogRepository.save(InterviewQaLog.question(sessionId, 1, QuestionType.MAIN, "질문입니다", null));
+                qaLogRepository.save(InterviewQaLog.question(sessionId, 1, QuestionType.MAIN, "질문입니다", null, null));
 
         var row = jdbcTemplate.queryForMap(
                 "SELECT answer_word_count, answer_time_sec, score, ai_feedback FROM interview_qa_logs WHERE idx = ?",
