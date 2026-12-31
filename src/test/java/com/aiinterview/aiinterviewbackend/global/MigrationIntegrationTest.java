@@ -14,7 +14,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/** 계정 테이블 삭제(V12)와 관리자 권한이 없는 DB 계정으로 적용하기. 테스트마다 빈 데이터베이스를 새로 만든다. */
+/** 계정 테이블 삭제(V12), 기존 문항의 모범 답안 요약 채우기(V14), 관리자 권한이 없는 DB 계정으로 적용하기. 테스트마다 빈 데이터베이스를 새로 만든다. */
 @IntegrationTest
 class MigrationIntegrationTest {
 
@@ -69,6 +69,33 @@ class MigrationIntegrationTest {
         jdbc.update("DELETE FROM user_withdrawn_outbox");
         migrate(database, "12");
         assertThat(tables(jdbc)).containsExactly(INTERVIEW_TABLES);
+    }
+
+    @Test
+    void 비어_있는_모범_답안_요약만_근거_지식의_요약으로_채운다() {
+        DriverManagerDataSource database = createDatabase(postgres.getUsername());
+        JdbcTemplate jdbc = new JdbcTemplate(database);
+        migrate(database, "13");
+        jdbc.update("""
+                INSERT INTO interview_knowledge
+                    (idx, occupation, experience, question_text, ideal_answer, answer_summary, embedding)
+                VALUES (1, 'ICT', 'NEW', '질문', '모범 답안', '지식의 요약', array_fill(0, ARRAY[768])::vector)
+                """);
+        jdbc.update(
+                "INSERT INTO interview_sessions (idx, user_idx, occupation, experience) VALUES (1, 1, 'ICT', 'NEW')");
+        jdbc.update("""
+                INSERT INTO interview_qa_logs
+                    (session_idx, step, question_type, question_text, knowledge_idx, ideal_answer_summary)
+                VALUES (1, 1, 'MAIN', '비어 있음', 1, NULL),
+                       (1, 2, 'MAIN', '이미 있음', 1, '출제할 때 받은 요약'),
+                       (1, 3, 'MAIN', '근거 없음', NULL, NULL),
+                       (1, 4, 'MAIN', '지식 행 없음', 999, NULL)
+                """);
+
+        migrate(database, "14");
+
+        assertThat(jdbc.queryForList("SELECT ideal_answer_summary FROM interview_qa_logs ORDER BY step", String.class))
+                .containsExactly("지식의 요약", "출제할 때 받은 요약", null, null);
     }
 
     @Test

@@ -188,10 +188,9 @@ class InterviewQueryApiIntegrationTest {
     @Test
     void 종합_리포트와_문항별_피드백_모범_답안_요약을_조회한다() throws Exception {
         long sessionId = insertSession(user, "COMPLETED", "2026-12-03 11:20:05", "2026-12-03 11:40:08");
-        long knowledgeId = insertKnowledge("병목 지점을 수치로 설명한다.");
-        insertQaLog(sessionId, 1, "Kafka로 처리했습니다.", "COMPLETED", "88.00", "구체적입니다.", knowledgeId);
+        insertQaLog(sessionId, 1, "Kafka로 처리했습니다.", "COMPLETED", "88.00", "구체적입니다.", "병목 지점을 수치로 설명한다.");
         insertQaLog(sessionId, 2, "", "COMPLETED", "40.00", "답변이 없습니다.", null);
-        insertQaLog(sessionId, 3, null, "SKIPPED", null, null, knowledgeId);
+        insertQaLog(sessionId, 3, null, "SKIPPED", null, null, "병목 지점을 수치로 설명한다.");
         long reportId = insertReport(sessionId);
 
         fetch(SESSIONS + "/" + sessionId + "/report")
@@ -225,14 +224,15 @@ class InterviewQueryApiIntegrationTest {
     }
 
     @Test
-    void 지식_데이터가_재적재돼_사라졌으면_모범_답안_요약은_null이다() throws Exception {
+    void 지식_데이터가_없어져도_문항에_저장된_모범_답안_요약을_보여_준다() throws Exception {
         long sessionId = insertSession(user, "COMPLETED", "2026-12-03 11:20:05", "2026-12-03 11:40:08");
-        insertQaLog(sessionId, 1, "답변", "COMPLETED", "70.00", "피드백", Long.MAX_VALUE);
+        long qaLogId = insertQaLog(sessionId, 1, "답변", "COMPLETED", "70.00", "피드백", "병목 지점을 수치로 설명한다.");
+        jdbcTemplate.update("UPDATE interview_qa_logs SET knowledge_idx = ? WHERE idx = ?", Long.MAX_VALUE, qaLogId);
         insertReport(sessionId);
 
         fetch(SESSIONS + "/" + sessionId + "/report")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[0].idealAnswerSummary").value(nullValue()));
+                .andExpect(jsonPath("$.items[0].idealAnswerSummary").value("병목 지점을 수치로 설명한다."));
     }
 
     @ParameterizedTest
@@ -282,12 +282,12 @@ class InterviewQueryApiIntegrationTest {
             String analysisStatus,
             String score,
             String aiFeedback,
-            Long knowledgeId) {
+            String idealAnswerSummary) {
         return jdbcTemplate.queryForObject(
                 """
                 INSERT INTO interview_qa_logs
                     (session_idx, step, question_type, question_text, answer_text, answer_time_sec,
-                     analysis_status, score, ai_feedback, knowledge_idx)
+                     analysis_status, score, ai_feedback, ideal_answer_summary)
                 VALUES (?, ?, 'MAIN', ?, ?, ?, ?, ?::numeric, ?, ?) RETURNING idx
                 """,
                 Long.class,
@@ -299,7 +299,7 @@ class InterviewQueryApiIntegrationTest {
                 analysisStatus,
                 score,
                 aiFeedback,
-                knowledgeId);
+                idealAnswerSummary);
     }
 
     private long insertReport(long sessionId) {
@@ -313,14 +313,5 @@ class InterviewQueryApiIntegrationTest {
                         '["결론이 늦음"]'::jsonb)
                 RETURNING idx
                 """, Long.class, sessionId);
-    }
-
-    private long insertKnowledge(String answerSummary) {
-        return jdbcTemplate.queryForObject("""
-                INSERT INTO interview_knowledge
-                    (occupation, experience, question_text, ideal_answer, answer_summary, embedding)
-                VALUES ('ICT', 'EXPERIENCED', '질문', '모범 답안', ?, array_fill(0, ARRAY[768])::vector)
-                RETURNING idx
-                """, Long.class, answerSummary);
     }
 }
